@@ -84,22 +84,21 @@ export function assertCsrf(request: Request, session: Session): void {
     throw new ApiError(403, "CSRF 验证失败，请刷新页面", "INVALID_CSRF");
 }
 
-export async function login(request: Request, password: string): Promise<
+export async function login(request: Request, password: string, clientIp = "local"): Promise<
   { ok: true; token: string; csrfToken: string; expiresAt: string } | { ok: false; limited: boolean }
 > {
-  return transaction((client) => loginWithClient(client, request, password));
+  return transaction((client) => loginWithClient(client, request, password, clientIp));
 }
 
-export async function loginWithClient(client: DbClient, request: Request, password: string): Promise<
+export async function loginWithClient(client: DbClient, request: Request, password: string, clientIp = "local"): Promise<
   { ok: true; token: string; csrfToken: string; expiresAt: string } | { ok: false; limited: boolean }
 > {
   assertOrigin(request);
   const encoded = process.env.ACCESS_PASSWORD_HASH;
   if (!encoded) throw new Error("ACCESS_PASSWORD_HASH is not configured");
-  const ip = process.env.VERCEL
-    ? request.headers.get("x-vercel-forwarded-for") ?? request.headers.get("x-forwarded-for") ?? "unknown"
-    : request.headers.get("x-forwarded-for") ?? "local";
-  const clientKey = mac(`login-ip:${ip.split(",")[0].trim()}`);
+  // The hosting adapter supplies the trusted client IP. Never trust a request
+  // header here: callers can forge X-Forwarded-For and bypass rate limiting.
+  const clientKey = mac(`login-ip:${clientIp.trim() || "unknown"}`);
   await client.query("insert into public.login_attempts(client_key) values($1) on conflict do nothing", [clientKey]);
   const row = (await client.query("select * from public.login_attempts where client_key=$1 for update", [clientKey])).rows[0];
   const now = Date.now();

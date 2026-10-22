@@ -35,14 +35,14 @@ export function handleError(error: unknown): Response {
   return json({ error: "SERVER_ERROR", message: "服务暂时不可用" }, 500);
 }
 
-export async function handleLogin(request: Request): Promise<Response> {
+export async function handleLogin(request: Request, clientIp?: string): Promise<Response> {
   try {
     allowed("POST", request);
     assertOrigin(request);
     const data = await body(request);
     if (typeof data.password !== "string" || data.password.length > 1024)
       throw new ApiError(400, "密码格式无效");
-    const result = await login(request, data.password);
+    const result = await login(request, data.password, clientIp);
     if (!result.ok) return json({ error: result.limited ? "RATE_LIMITED" : "WRONG_PASSWORD",
       message: result.limited ? "尝试过多，请 15 分钟后重试" : "访问密码错误" }, result.limited ? 429 : 401);
     return json({ authenticated: true, csrfToken: result.csrfToken, expiresAt: result.expiresAt }, 200,
@@ -61,6 +61,10 @@ export async function handleSession(request: Request): Promise<Response> {
 export async function handleLogout(request: Request): Promise<Response> {
   try {
     allowed("POST", request);
+    // Reject missing sessions before opening a database connection, then
+    // recheck under the transaction before revoking the session.
+    const existingSession = await requireSession(request);
+    assertCsrf(request, existingSession);
     await transaction(async (client) => {
       const session = await requireSession(request, client);
       assertCsrf(request, session);

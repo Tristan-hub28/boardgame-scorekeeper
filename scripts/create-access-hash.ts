@@ -8,4 +8,4 @@ if (password !== confirmation) throw new Error("Passwords do not match");
 const passwordHash = await createPasswordHash(password);
 process.stdout.write(`ACCESS_PASSWORD_HASH=${passwordHash}\n`);
 process.stdout.write(`AUTH_SECRET=${randomBytes(32).toString("hex")}\n`);
-process.stdout.write("Save these values only in ignored .env.local and Vercel server environment variables.\n");
+process.stdout.write("Save these values only in ignored .env.local and Netlify site environment variables.\n");

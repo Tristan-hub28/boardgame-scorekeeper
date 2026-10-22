@@ -32,6 +32,7 @@ secrets/
 
 # Local tooling, deployment metadata, logs and test artifacts
 .vercel/
+.netlify/
 .supabase/
 .codex/
 .agents/

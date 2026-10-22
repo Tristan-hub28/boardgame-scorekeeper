@@ -1,0 +1,14 @@
+[build]
+  command = "pnpm build"
+  publish = "dist"
+
+[functions]
+  directory = "netlify/functions"
+  node_bundler = "esbuild"
+  external_node_modules = ["pg"]
+
+# The /api/* function route is evaluated before this SPA fallback.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200

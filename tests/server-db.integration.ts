@@ -102,12 +102,12 @@ test("Supabase API business and auth integration, rolled back", async () => {
     await command("player.remove", { playerId: replacementId });
     assert.equal((await loadDatabase(client)).players.find((p) => p.id === replacementId)?.active, false);
 
-    const request = (ip: string) => new Request("http://localhost:5173/api/auth/login", {
-      method: "POST", headers: { origin: "http://localhost:5173", "x-forwarded-for": ip },
+    const request = (spoofedIp = "198.51.100.10") => new Request("http://localhost:5173/api/auth/login", {
+      method: "POST", headers: { origin: "http://localhost:5173", "x-forwarded-for": spoofedIp },
     });
-    assert.deepEqual(await loginWithClient(client, request("192.0.2.11"), "bad password"),
+    assert.deepEqual(await loginWithClient(client, request(), "bad password", "192.0.2.11"),
       { ok: false, limited: false });
-    const valid = await loginWithClient(client, request("192.0.2.11"), "integration-only password 1234");
+    const valid = await loginWithClient(client, request(), "integration-only password 1234", "192.0.2.11");
     assert.equal(valid.ok, true);
     if (!valid.ok) throw new Error("Login should have succeeded");
     const session = await requireSession(new Request("http://localhost:5173/api/data", {
@@ -119,11 +119,11 @@ test("Supabase API business and auth integration, rolled back", async () => {
       headers: { cookie: sessionCookie(valid.token).split(";")[0] },
     }), client), (error: unknown) => error instanceof ApiError && error.status === 401);
     for (let attempt = 1; attempt <= 5; attempt++) {
-      const result = await loginWithClient(client, request("192.0.2.12"), "bad password");
+      const result = await loginWithClient(client, request(`198.51.100.${attempt}`), "bad password", "192.0.2.12");
       assert.equal(result.ok, false);
       if (!result.ok) assert.equal(result.limited, attempt === 5);
     }
-    const blocked = await loginWithClient(client, request("192.0.2.12"), "integration-only password 1234");
+    const blocked = await loginWithClient(client, request(), "integration-only password 1234", "192.0.2.12");
     assert.deepEqual(blocked, { ok: false, limited: true });
 
     // A later SQL failure must remove earlier writes in the same savepoint.

@@ -1,11 +1,11 @@
 # Web V0.2 server API
 
-This version adds Vercel Node.js Functions and connects the React UI to them.
+This version adds Netlify Functions and connects the React UI to them.
 Supabase is the only business data source. Old V0.1 local data is not uploaded.
 
 ## Server configuration
 
-Put these in ignored `.env.local` for local tests and in **server-only** Vercel
+Put these in ignored `.env.local` for local tests and in Netlify site
 environment variables when deployment is approved:
 
 | Variable | Purpose |
@@ -23,7 +23,7 @@ If a local TLS check reports `SELF_SIGNED_CERT_IN_CHAIN`, download the project
 certificate from Supabase Dashboard → Database → Settings → SSL Configuration,
 save it as `supabase-ca.crt` in the project root, and set
 `DATABASE_CA_CERT_PATH=supabase-ca.crt` in `.env.local`. The certificate file is
-Git-ignored. For Vercel, use `DATABASE_CA_CERT` with the PEM content instead of
+Git-ignored. For Netlify, use `DATABASE_CA_CERT` with the PEM content instead of
 a local path.
 If the database password was reset and login reports `28P01`, run
 `pnpm db:password` in the project folder and enter the new database password
