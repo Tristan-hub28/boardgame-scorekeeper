@@ -1,0 +1,45 @@
+# Dependencies and build output
+node_modules/
+.pnpm-store/
+dist/
+build/
+coverage/
+*.tsbuildinfo
+
+# Local environment and credentials (only sanitized examples may be committed)
+.env
+.env.*
+!.env.example
+!.env.*.example
+.npmrc
+.netrc
+.git-credentials
+*.pem
+*.key
+*.p12
+*.pfx
+*.jks
+id_rsa*
+id_ed25519*
+credentials*.json
+service-account*.json
+secrets/
+.aws/
+.ssh/
+
+# Local tooling, deployment metadata, logs and test artifacts
+.vercel/
+.supabase/
+.codex/
+.agents/
+test-results/
+playwright-report/
+*.log
+.DS_Store
+Thumbs.db
+
+# Private data exports and machine-specific network setup
+backups/
+同桌备份-*.json
+scripts/configure-local-ip.ps1
+restore-auto-network.cmd

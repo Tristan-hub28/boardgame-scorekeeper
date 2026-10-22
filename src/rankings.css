@@ -1,0 +1,179 @@
+.ranking-filters {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  margin: 0 0 20px;
+  flex-wrap: wrap;
+}
+.ranking-filters .segmented button {
+  min-height: 44px;
+  min-width: 72px;
+  font-size: 13px;
+}
+.ranking-filters > .hint {
+  margin-left: auto;
+}
+.ranking-month {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 0;
+  font-size: 12px;
+  color: #66758b;
+}
+.ranking-month input {
+  margin: 0;
+  width: 165px;
+}
+.ranking-categories {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 14px;
+  margin-bottom: 24px;
+}
+.ranking-category {
+  text-align: left;
+  display: grid;
+  gap: 5px;
+  padding: 20px;
+  border-color: #e3e8f0;
+  border-radius: 14px;
+}
+.ranking-category.selected {
+  background: #edf3ff;
+  border-color: #9bbaf6;
+  color: #245bba;
+}
+.ranking-category-icon {
+  display: grid;
+  place-items: center;
+  width: 34px;
+  height: 34px;
+  background: #f2f5fa;
+  border-radius: 9px;
+  font-size: 22px;
+  color: #8193b1;
+  margin-bottom: 7px;
+}
+.ranking-category.selected .ranking-category-icon {
+  background: #dce8ff;
+  color: #356bc7;
+}
+.ranking-category strong {
+  font-size: 15px;
+}
+.ranking-category small {
+  color: #78869a;
+  font-size: 11px;
+}
+.global-leaderboard .player-link {
+  text-align: left;
+}
+.global-rank {
+  display: inline-grid;
+  place-items: center;
+  width: 25px;
+  height: 29px;
+  flex-shrink: 0;
+  color: #909caf;
+  font-size: 12px;
+  border-radius: 6px;
+}
+.global-rank.place-1 {
+  background: #e9f0ff;
+  color: #2764ce;
+  font-weight: 700;
+}
+.global-rank.place-2,
+.global-rank.place-3 {
+  background: #f0f3f8;
+  color: #627998;
+  font-weight: 600;
+}
+.ranked-player-name {
+  max-width: 210px;
+  white-space: normal;
+  overflow-wrap: anywhere;
+}
+.ranked-player-name small {
+  display: block;
+  font-size: 10px;
+  color: #909caf;
+}
+.global-leaderboard .ranking-value {
+  font-size: 20px;
+  font-weight: 650;
+  font-variant-numeric: tabular-nums;
+  color: #3b639b;
+}
+.ranking-rules {
+  margin: 18px 0;
+  padding: 0 4px;
+  color: #7b8799;
+  font-size: 12px;
+}
+.ranking-rules p {
+  margin: 6px 0;
+}
+.rankings-panel .empty {
+  border: 0;
+  border-radius: 0;
+}
+@media (max-width: 1000px) {
+  .ranking-categories {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+@media (max-width: 760px) {
+  .ranking-filters {
+    gap: 12px;
+  }
+  .ranking-filters > .hint {
+    width: 100%;
+    margin: 0;
+  }
+  .ranking-month {
+    gap: 6px;
+  }
+  .ranking-month input {
+    width: 153px;
+    font-size: 14px;
+  }
+  .ranking-categories {
+    gap: 10px;
+  }
+  .ranking-category {
+    padding: 16px;
+  }
+  .ranking-category strong {
+    font-size: 14px;
+  }
+  .ranked-player-name {
+    max-width: 90px;
+  }
+  .global-leaderboard .player-link {
+    gap: 6px;
+  }
+  .global-rank {
+    width: 19px;
+    font-size: 11px;
+  }
+  .global-leaderboard .ranking-value {
+    font-size: 17px;
+  }
+  .global-leaderboard th,
+  .global-leaderboard td {
+    padding: 14px 8px;
+  }
+  .global-leaderboard th {
+    font-size: 10px;
+  }
+}
+@media (max-width: 380px) {
+  .global-leaderboard .avatar {
+    display: none;
+  }
+  .ranked-player-name {
+    max-width: 70px;
+  }
+}
