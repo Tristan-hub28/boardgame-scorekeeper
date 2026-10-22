@@ -7,14 +7,20 @@
     "dev": "vite --host 0.0.0.0 --port 5173 --strictPort",
     "build": "tsc -b && vite build",
     "preview": "vite preview --host 0.0.0.0",
-    "test": "tsx --test tests/*.test.ts"
+    "test": "tsx --test tests/*.test.ts",
+    "test:db": "node --env-file=.env.local --import tsx --test tests/server-db.integration.ts",
+    "auth:setup": "tsx scripts/create-access-hash.ts",
+    "db:password": "tsx scripts/set-database-password.ts",
+    "db:status": "node --env-file=.env.local --import tsx scripts/check-cloud-state.ts"
   },
   "dependencies": {
+    "pg": "^8.23.1",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
     "supabase": "2.121.0",

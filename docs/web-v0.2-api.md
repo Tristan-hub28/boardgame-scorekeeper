@@ -1,0 +1,111 @@
+# Web V0.2 server API
+
+This phase adds Vercel Node.js Functions. The V0.1 React UI still uses local
+storage; the next phase will replace that adapter with same-origin API calls.
+No old local data is uploaded automatically.
+
+## Server configuration
+
+Put these in ignored `.env.local` for local tests and in **server-only** Vercel
+environment variables when deployment is approved:
+
+| Variable | Purpose |
+| --- | --- |
+| `DATABASE_URL` | Supabase **Transaction pooler** PostgreSQL URI (port 6543). Keep its password URL-encoded and private. |
+| `APP_ORIGIN` | Exact website origin, for example `https://your-domain.example` (for local tests, `http://localhost:5173`). |
+| `ACCESS_PASSWORD_HASH` | scrypt hash of the shared access password; generate locally with `pnpm auth:setup`. |
+| `AUTH_SECRET` | At least 32 random bytes encoded as hex; `pnpm auth:setup` generates this too. |
+| `DATABASE_CA_CERT` | Optional PEM root CA text if your Supabase pooler certificate needs a custom CA. |
+| `DATABASE_CA_CERT_PATH` | Local alternative: path to the Supabase root certificate file, such as `supabase-ca.crt`. |
+
+Never use a `VITE_` prefix for these variables. `DATABASE_URL` grants database
+access and must never appear in browser JavaScript. `.env.local` is Git-ignored.
+If a local TLS check reports `SELF_SIGNED_CERT_IN_CHAIN`, download the project
+certificate from Supabase Dashboard → Database → Settings → SSL Configuration,
+save it as `supabase-ca.crt` in the project root, and set
+`DATABASE_CA_CERT_PATH=supabase-ca.crt` in `.env.local`. The certificate file is
+Git-ignored. For Vercel, use `DATABASE_CA_CERT` with the PEM content instead of
+a local path.
+If the database password was reset and login reports `28P01`, run
+`pnpm db:password` in the project folder and enter the new database password
+twice. The terminal hides both entries and the script URL-encodes the password
+in ignored `.env.local` without printing it.
+
+## Authentication and request flow
+
+1. `POST /api/auth/login` with JSON `{ "password": "..." }` and same-origin
+   `Origin` header. The server uses scrypt, database-backed IP attempt counters,
+   and a 7-day session stored by token hash. After five failures in 15 minutes,
+   that IP is temporarily blocked.
+2. The response sets a `__Host-scorekeeper_session` cookie with `HttpOnly`,
+   `Secure`, and `SameSite=Strict`, and returns a CSRF token in JSON.
+3. `GET /api/auth/session` rechecks the session and returns the CSRF token after
+   page reload. All other business endpoints require the session cookie.
+4. Every business write and `POST /api/auth/logout` needs the exact `Origin`
+   plus the token in `X-CSRF-Token`. Logout revokes the session in PostgreSQL.
+
+The browser should use relative, same-origin `/api/...` URLs and
+`credentials: "same-origin"`. Do not store the password or session token in
+local storage. The CSRF token belongs in application memory.
+
+## Read endpoints
+
+| Endpoint | Result |
+| --- | --- |
+| `GET /api/data` | Complete current `Database` shape, including global `revision`. |
+| `GET /api/leaderboard?roomId=...&kind=points&month=YYYY-MM` | Room or global ranking, recomputed from effective rounds. `kind` can also be `winRate`, `emperorCount`, or `guardCount`. |
+| `GET /api/history?roomId=...&playerId=...` | Historical rounds, including revoked and corrected records, plus player stats when `playerId` is supplied. |
+| `GET /api/export` | Downloadable cloud JSON export of the same `Database` shape. |
+
+## Writes
+
+`POST /api/command` accepts:
+
+```json
+{
+  "requestId": "a-new-random-uuid-for-this-user-action",
+  "expectedRevision": 0,
+  "action": "player.add",
+  "payload": { "name": "Alice" }
+}
+```
+
+Use `crypto.randomUUID()` once per user action and reuse that ID *only* for a
+network retry of the identical request. Use `revision` from the last successful
+read as `expectedRevision`. A changed request using the same ID returns 409;
+an exact retry returns the original result with `replayed: true`. A stale
+revision returns 409 with `STALE_VERSION`; reload `/api/data` before retrying
+as a new action.
+
+| Action | Payload |
+| --- | --- |
+| `player.add` | `name` |
+| `player.rename` | `playerId`, `name` |
+| `player.remove`, `player.restore` | `playerId` |
+| `scheme.add` | `scheme` (complete scheme; version must be the next version) |
+| `room.create` | `name`, five `playerIds`, `scheme: {id, version}`, `mode` |
+| `room.replacePlayers` | `roomId`, five `playerIds` |
+| `room.update` | `roomId`, `name`, `mode`, plus existing `scheme: {id, version}` or `newScheme` |
+| `room.setStatus` | `roomId`, `status: "active" | "paused" | "ended"` |
+| `round.save` | `roomId`, `input` with `emperorId`, `guardId`, five-player `order`, `adjustmentReason`; optional `finalScores` for manual correction. For a history edit also send `roundId` and `input.editReason`. |
+| `round.revoke` | `roundId`, `reason` |
+
+The server calculates outcome and automatic scores using the existing
+TypeScript rules. Manual final scores require a reason. Writes lock the global
+revision row and use one PostgreSQL transaction for all affected tables,
+including history and the idempotency record. Historical corrections retain
+the original player lineup, scheme, mode, and date.
+
+## Validation
+
+`pnpm test` runs the V0.1 suite plus server unit tests. `pnpm test:db` runs
+against the configured Supabase database, then rolls back its entire test
+transaction; it does not retain test business or authentication rows.
+
+## Frontend connection in the next phase
+
+Replace `src/data/storage.ts` calls in `src/App.tsx` with a same-origin API
+adapter. Add a shared-password login screen, call `/api/auth/session` on load,
+send `X-CSRF-Token` and stable request IDs on writes, and refresh `/api/data`
+after successful writes or 409 conflicts. Keep the existing domain rules,
+components, CSS, and ranking calculations; the server also checks the rules.
