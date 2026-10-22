@@ -12,7 +12,7 @@ import {
   saveRound,
   statistics,
 } from "../src/domain/store";
-import { decode, load, persist, STORAGE_KEY } from "../src/data/storage";
+import { decode, load, persist, STORAGE_KEY } from "./legacy-storage";
 import type { Outcome, Scheme } from "../src/domain/types";
 import { judgeSolo } from "../src/domain/solo";
 import { roleLabel } from "../src/domain/rules";

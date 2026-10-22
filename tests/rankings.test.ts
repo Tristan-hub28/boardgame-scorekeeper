@@ -12,7 +12,7 @@ import {
   rankingMonth,
   rankingRounds,
 } from "../src/domain/rankings";
-import { decode } from "../src/data/storage";
+import { decode } from "./legacy-storage";
 import type { Scheme } from "../src/domain/types";
 
 function fixture() {

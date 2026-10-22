@@ -175,6 +175,35 @@ a {
   max-width: 1800px;
   margin: auto;
 }
+.app-shell[data-busy="true"] button,
+.app-shell[data-busy="true"] input,
+.app-shell[data-busy="true"] select,
+.app-shell[data-busy="true"] textarea {
+  pointer-events: none;
+  cursor: progress;
+}
+.login-screen {
+  margin: 0;
+  min-height: 100vh;
+  padding: 24px;
+  display: grid;
+  place-items: center;
+}
+.login-card {
+  width: min(100%, 420px);
+  padding: 32px;
+  border: 1px solid #e7eaf0;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 12px 32px #202e4a0b;
+}
+.login-card .brand-symbol { margin-bottom: 20px; }
+.login-card > p { color: #738092; margin-bottom: 24px; }
+.login-card form { display: grid; gap: 12px; }
+.login-card form label { font-weight: 600; }
+.login-card form input { width: 100%; }
+.login-card form button { margin-top: 8px; }
+.login-card .error { margin: 8px 0; }
 .sidebar {
   width: 236px;
   position: fixed;

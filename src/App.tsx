@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState, type ReactNode } from "react";
+import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Database,
   Mode,
@@ -7,20 +7,8 @@ import type {
   Round,
   Scheme,
 } from "./domain/types";
-import {
-  addPlayer,
-  changeConfig,
-  createRoom,
-  emptyDatabase,
-  isUsed,
-  now,
-  removePlayer,
-  replacePlayers,
-  revokeRound,
-  saveRound,
-  statistics,
-} from "./domain/store";
-import { load, persist, STORAGE_KEY } from "./data/storage";
+import { emptyDatabase, isUsed, statistics } from "./domain/store";
+import { CloudError, CloudStore } from "./data/storage";
 import { Avatar, Empty, Modal, Score, timeLabel } from "./components/ui";
 import { HistoryList } from "./components/HistoryList";
 import { Leaderboard } from "./components/Leaderboard";
@@ -52,58 +40,142 @@ function download(name: string, content: string) {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 export default function App() {
-  const [initial] = useState(() => {
-    try {
-      return { db: load(localStorage), error: "" };
-    } catch (e) {
-      return { db: emptyDatabase(), error: (e as Error).message };
-    }
-  });
-  const [db, setDb] = useState(initial.db);
+  const [api] = useState(() => new CloudStore());
+  const [db, setDb] = useState(emptyDatabase);
+  const [auth, setAuth] = useState<"checking" | "login" | "ready" | "error">("checking");
+  const [authMessage, setAuthMessage] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
+  const [hasPending, setHasPending] = useState(false);
+  const busyRef = useRef(false);
+  const refreshSequence = useRef(0);
+  const pendingRef = useRef<{ action: string; payload: Record<string, unknown>; expectedRevision: number; requestId: string; success: string } | null>(null);
   const [page, setPage] = useState<Page>({ kind: "home" });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
   const [allPlayers, setAllPlayers] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
-  const close = useCallback(() => setDialog(null), []);
+  const close = useCallback(() => { if (!busyRef.current) setDialog(null); }, []);
   useEffect(() => {
-    const listener = (e: StorageEvent) => {
-      if (e.key === STORAGE_KEY || e.key === null) setStale(true);
-    };
-    window.addEventListener("storage", listener);
-    return () => window.removeEventListener("storage", listener);
-  }, []);
-  function act(
-    mutate: (draft: Database) => void,
-    success = "已保存到此浏览器",
-  ): boolean {
+    let cancelled = false;
+    (async () => {
+      try {
+        await api.session();
+        const latest = await api.load();
+        if (!cancelled) { setDb(latest); setAuth("ready"); }
+      } catch (error) {
+        if (cancelled) return;
+        if (error instanceof CloudError && error.status === 401) {
+          setAuth("login");
+        } else {
+          setAuthMessage((error as Error).message);
+          setAuth("error");
+        }
+      }
+    })();
+    return () => { cancelled = true; };
+  }, [api]);
+
+  function expired(message = "登录已过期，请重新输入内测密码。") {
+    pendingRef.current = null;
+    setHasPending(false);
+    setDb(emptyDatabase());
+    setDialog(null);
+    setAuthMessage(message);
+    setAuth("login");
+  }
+
+  async function refresh(): Promise<boolean> {
+    if (busyRef.current) return false;
+    const sequence = ++refreshSequence.current;
+    setRefreshing(true);
     try {
-      if (initial.error || stale)
-        throw new Error("请先备份并刷新页面，再继续操作");
-      const draft = structuredClone(db);
-      mutate(draft);
-      persist(localStorage, draft, db.revision);
-      setDb(draft);
-      setMessage(success);
+      const latest = await api.load();
+      if (sequence === refreshSequence.current) {
+        setDb(latest);
+        setStale(false);
+        setDialog(null);
+        setMessage("已读取云端最新数据");
+      }
       return true;
-    } catch (e) {
-      setMessage((e as Error).message);
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) expired();
+      else setMessage((error as Error).message);
       return false;
+    } finally {
+      if (sequence === refreshSequence.current) setRefreshing(false);
     }
   }
-  function quickAdd(name: string) {
-    let id: string | undefined;
-    const ok = act((d) => {
-      id = addPlayer(d, name).id;
-    });
-    return ok ? id : undefined;
+
+  async function commitWrite(pending: NonNullable<typeof pendingRef.current>): Promise<{ ok: boolean; entityId?: string }> {
+    if (busyRef.current) return { ok: false };
+    busyRef.current = true;
+    setBusy(true);
+    let result: { revision: number; entityId?: string };
+    try {
+      result = await api.command(pending.action, pending.payload, pending.expectedRevision, pending.requestId);
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) expired();
+      else if (error instanceof CloudError && error.status === 409) {
+        pendingRef.current = null;
+        setHasPending(false);
+        setStale(true);
+        setDialog(null);
+        setMessage("云端数据已在其他设备修改。请刷新最新数据后重新操作，当前修改没有覆盖别人记录。");
+      } else if (error instanceof CloudError && (error.status === 0 || error.status >= 500)) {
+        pendingRef.current = pending;
+        setHasPending(true);
+        setMessage("无法确认本次保存结果。请检查网络后点击“重试同一请求”，避免重复记分。");
+      } else {
+        pendingRef.current = null;
+        setHasPending(false);
+        setMessage((error as Error).message);
+      }
+      busyRef.current = false;
+      setBusy(false);
+      return { ok: false };
+    }
+    pendingRef.current = null;
+    setHasPending(false);
+    try {
+      const latest = await api.load();
+      setDb(latest);
+      setStale(false);
+      setMessage(pending.success);
+      return { ok: true, entityId: result.entityId };
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) expired();
+      else {
+        setStale(true);
+        setMessage("操作已提交，但读取最新云端数据失败。请刷新后继续。");
+      }
+      return { ok: false };
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function act(action: string, payload: Record<string, unknown>,
+    success = "已保存到云端"): Promise<{ ok: boolean; entityId?: string }> {
+    if (stale || refreshing) { setMessage("请先刷新云端数据，再继续操作。"); return { ok: false }; }
+    if (pendingRef.current) { setMessage("请先重试上次未确认的保存请求。"); return { ok: false }; }
+    const pending = { action, payload, expectedRevision: db.revision,
+      requestId: crypto.randomUUID(), success };
+    return commitWrite(pending);
+  }
+
+  async function quickAdd(name: string): Promise<string | undefined> {
+    const result = await act("player.add", { name });
+    return result.ok ? result.entityId : undefined;
   }
   function go(next: Page) {
     setPage(next);
     setShowHistory(false);
     setAllPlayers(false);
     window.scrollTo(0, 0);
+    if (next.kind === "room") void refresh();
   }
   const playerName = (id: string) =>
     db.players.find((p) => p.id === id)?.name ?? "未知玩家";
@@ -122,15 +194,67 @@ export default function App() {
     { kind: "players", label: "玩家库", icon: "♧" },
     { kind: "history", label: "历史战绩", icon: "◷" },
   ] as const;
-  function backup() {
+  async function backup() {
     try {
-      download(
-        `同桌备份-${new Date().toISOString().slice(0, 10)}.json`,
-        localStorage.getItem(STORAGE_KEY) ?? JSON.stringify(db),
-      );
-      setMessage("备份文件已导出，请妥善保存。");
-    } catch (e) {
-      setMessage((e as Error).message);
+      const content = await api.exportData();
+      download(`同桌云端备份-${new Date().toISOString().slice(0, 10)}.json`, content);
+      setMessage("云端数据已导出，请妥善保存。");
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) expired();
+      else setMessage((error as Error).message);
+    }
+  }
+  async function signOut() {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    try {
+      await api.logout();
+      pendingRef.current = null;
+      setHasPending(false);
+      setDb(emptyDatabase());
+      setDialog(null);
+      setPage({ kind: "home" });
+      setAuthMessage("已退出登录。");
+      setAuth("login");
+    } catch (error) {
+      if (error instanceof CloudError && error.status === 401) expired();
+      else setMessage((error as Error).message);
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  async function signIn(password: string) {
+    if (busyRef.current) return;
+    busyRef.current = true;
+    setBusy(true);
+    setAuthMessage("");
+    try {
+      await api.login(password);
+      const latest = await api.load();
+      setDb(latest);
+      setAuth("ready");
+      setMessage("");
+    } catch (error) {
+      setAuthMessage((error as Error).message);
+      setAuth(error instanceof CloudError && error.status !== 401 && error.status !== 429 ? "error" : "login");
+    } finally {
+      busyRef.current = false;
+      setBusy(false);
+    }
+  }
+  async function retrySession() {
+    setAuth("checking");
+    setAuthMessage("");
+    try {
+      await api.session();
+      const latest = await api.load();
+      setDb(latest);
+      setAuth("ready");
+    } catch (error) {
+      setAuthMessage((error as Error).message);
+      setAuth(error instanceof CloudError && error.status === 401 ? "login" : "error");
     }
   }
   const latestSchemes = db.schemes.filter(
@@ -185,6 +309,9 @@ export default function App() {
       onRevoke={(round) => setDialog({ kind: "revoke", round })}
     />
   );
+  if (auth !== "ready")
+    return <LoginGate state={auth} message={authMessage} busy={busy}
+      onLogin={signIn} onRetry={retrySession} />;
   let modal: ReactNode = null;
   if (dialog?.kind === "player")
     modal = (
@@ -193,16 +320,9 @@ export default function App() {
           initial={dialog.player?.name}
           label="玩家昵称"
           onSave={(name) => {
-            if (
-              act((d) => {
-                if (dialog.player) {
-                  const p = d.players.find((p) => p.id === dialog.player!.id)!;
-                  if (!name.trim()) throw new Error("请填写昵称");
-                  p.name = name.trim();
-                } else addPlayer(d, name);
-              })
-            )
-              close();
+            void act(dialog.player ? "player.rename" : "player.add",
+              dialog.player ? { playerId: dialog.player.id, name } : { name })
+              .then((result) => { if (result.ok) close(); });
           }}
         />
       </Modal>
@@ -212,12 +332,8 @@ export default function App() {
       <Modal title="配置积分方案" onClose={close} wide>
         <SchemeEditor
           onSave={(scheme) => {
-            if (
-              act((d) => {
-                d.schemes.push(scheme);
-              })
-            )
-              close();
+            void act("scheme.add", { scheme })
+              .then((result) => { if (result.ok) close(); });
           }}
         />
       </Modal>
@@ -230,20 +346,17 @@ export default function App() {
           schemes={latestSchemes}
           quickAdd={quickAdd}
           onSaveScheme={(scheme) =>
-            act((d) => {
-              d.schemes.push(scheme);
-            })
+            act("scheme.add", { scheme }).then((result) => result.ok)
           }
           onCreate={(name, ids, scheme, mode) => {
-            let id = "";
-            if (
-              act((d) => {
-                id = createRoom(d, name, ids, scheme, mode).id;
-              })
-            ) {
-              close();
-              go({ kind: "room", id });
-            }
+            void act("room.create", { name, playerIds: ids,
+              scheme: { id: scheme.id, version: scheme.version }, mode })
+              .then((result) => {
+                if (result.ok && result.entityId) {
+                  close();
+                  go({ kind: "room", id: result.entityId });
+                }
+              });
           }}
         />
       </Modal>
@@ -264,17 +377,9 @@ export default function App() {
             players={db.players}
             initial={dialog.round}
             onSave={(input) => {
-              if (
-                act(
-                  (d) => {
-                    saveRound(d, r.id, input, dialog.round?.id);
-                  },
-                  dialog.round
-                    ? "记录已修正，排行榜与个人战绩已重新计算"
-                    : "本局已保存，积分榜已更新",
-                )
-              )
-                close();
+              void act("round.save", { roomId: r.id, ...(dialog.round ? { roundId: dialog.round.id } : {}), input },
+                dialog.round ? "记录已修正，排行榜与个人战绩已重新计算" : "本局已保存，积分榜已更新")
+                .then((result) => { if (result.ok) close(); });
             }}
           />
         </Modal>
@@ -287,13 +392,9 @@ export default function App() {
             room={r}
             quickAdd={quickAdd}
             onSave={(ids) => {
-              if (
-                act(
-                  (d) => replacePlayers(d, r.id, ids),
-                  "上场名单已更新，历史成绩完整保留",
-                )
-              )
-                close();
+              void act("room.replacePlayers", { roomId: r.id, playerIds: ids },
+                "上场名单已更新，历史成绩完整保留")
+                .then((result) => { if (result.ok) close(); });
             }}
           />
         </Modal>
@@ -305,15 +406,10 @@ export default function App() {
             room={r}
             schemes={latestSchemes}
             onSave={(name, scheme, mode, isNew) => {
-              if (
-                act((d) => {
-                  if (!name.trim()) throw new Error("请填写房间名称");
-                  d.rooms.find((x) => x.id === r.id)!.name = name.trim();
-                  if (isNew) d.schemes.push(scheme);
-                  changeConfig(d, r.id, scheme, mode);
-                }, "房间设置已保存，仅影响后续对局")
-              )
-                close();
+              void act("room.update", { roomId: r.id, name, mode,
+                ...(isNew ? { newScheme: scheme } : { scheme: { id: scheme.id, version: scheme.version } }) },
+                "房间设置已保存，仅影响后续对局")
+                .then((result) => { if (result.ok) close(); });
             }}
           />
         </Modal>
@@ -331,14 +427,9 @@ export default function App() {
             <button
               className="primary"
               onClick={() => {
-                if (
-                  act((d) => {
-                    const current = d.rooms.find((x) => x.id === r.id)!;
-                    current.status = "ended";
-                    current.endedAt = now();
-                  }, "房间已结束，本场结算已生成")
-                )
-                  close();
+                void act("room.setStatus", { roomId: r.id, status: "ended" },
+                  "房间已结束，本场结算已生成")
+                  .then((result) => { if (result.ok) close(); });
               }}
             >
               确认结束
@@ -354,19 +445,15 @@ export default function App() {
         <NameForm
           label="撤销原因"
           onSave={(reason) => {
-            if (
-              act(
-                (d) => revokeRound(d, dialog.round.id, reason),
-                "对局已撤销，统计已重新计算",
-              )
-            )
-              close();
+            void act("round.revoke", { roundId: dialog.round.id, reason },
+              "对局已撤销，统计已重新计算")
+              .then((result) => { if (result.ok) close(); });
           }}
         />
       </Modal>
     );
   return (
-    <div className="app-shell">
+    <div className="app-shell" data-busy={busy || refreshing} aria-busy={busy || refreshing}>
       <aside className="sidebar">
         <button className="brand" onClick={() => go({ kind: "home" })}>
           <span className="brand-symbol">♧</span>
@@ -393,8 +480,8 @@ export default function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <span className="local-dot" /> 本地存储版{" "}
-          <span className="version">V0.1</span>
+          <span className="local-dot" /> 云端版{" "}
+          <span className="version">V0.2</span>
           <p>
             好朋友，同一桌。
             <br />
@@ -402,6 +489,9 @@ export default function App() {
           </p>
           <button className="text-button" onClick={backup}>
             ↓ 导出数据备份
+          </button>
+          <button className="text-button" onClick={() => void signOut()}>
+            退出登录
           </button>
         </div>
       </aside>
@@ -415,19 +505,28 @@ export default function App() {
                 : "朋友之间的游戏记录"}
           </span>
           <span className="local-status">
-            <span className="local-dot" /> 数据仅保存在此浏览器
+            <span className="local-dot" /> {busy ? "正在保存到云端…" : refreshing ? "正在读取云端…" : "云端数据已连接"}
           </span>
         </header>
-        {(initial.error || stale) && (
+        {stale && (
           <div className="error persistent" role="alert">
-            {initial.error || "另一标签页的数据已变化，请刷新以载入最新记录。"}
-            <button onClick={backup}>导出原始数据</button>
-            <button onClick={() => location.reload()}>刷新页面</button>
+            云端数据需要刷新，刷新前不能继续修改。
+            <button onClick={() => void refresh()}>读取最新数据</button>
           </div>
         )}
         {message && (
           <div className="toast" role="status">
             <span>{message}</span>
+            {hasPending && <button onClick={() => {
+              if (!pendingRef.current) return;
+              const action = pendingRef.current.action;
+              void commitWrite(pendingRef.current).then((result) => {
+                if (!result.ok) return;
+                setDialog(null);
+                if (action === "room.create" && result.entityId)
+                  go({ kind: "room", id: result.entityId });
+              });
+            }}>重试同一请求</button>}
             <button aria-label="关闭提示" onClick={() => setMessage("")}>
               ×
             </button>
@@ -544,12 +643,12 @@ export default function App() {
             <div className="local-note">
               <span>◎</span>
               <div>
-                <strong>记录留在这台设备上</strong>
+                <strong>记录保存在云端</strong>
                 <p>
-                  这是本地存储版本，尚未接入云端。刷新不会丢失记录，清除浏览器数据可能导致丢失。建议定期导出备份。
+                  手机和电脑登录后读取同一份记录。其他设备修改后，请刷新获取最新数据；可以随时导出云端备份。
                 </p>
               </div>
-              <button onClick={backup}>导出备份</button>
+              <button onClick={() => void refresh()}>刷新云端数据</button>
             </div>
           </>
         )}
@@ -605,8 +704,8 @@ export default function App() {
                           <button
                             className="text-button danger"
                             onClick={() =>
-                              act(
-                                (d) => removePlayer(d, p.id),
+                              void act(
+                                "player.remove", { playerId: p.id },
                                 isUsed(db, p.id)
                                   ? "玩家已停用，历史战绩保留"
                                   : "未使用玩家已删除",
@@ -618,10 +717,7 @@ export default function App() {
                         ) : (
                           <button
                             onClick={() =>
-                              act((d) => {
-                                d.players.find((x) => x.id === p.id)!.active =
-                                  true;
-                              })
+                              void act("player.restore", { playerId: p.id })
                             }
                           >
                             恢复玩家
@@ -737,10 +833,8 @@ export default function App() {
                     </button>
                     <button
                       onClick={() =>
-                        act((d) => {
-                          d.rooms.find((r) => r.id === room.id)!.status =
-                            room.status === "active" ? "paused" : "active";
-                        })
+                        void act("room.setStatus", { roomId: room.id,
+                          status: room.status === "active" ? "paused" : "active" })
                       }
                     >
                       {room.status === "active" ? "暂停房间" : "恢复游戏"}
@@ -890,11 +984,47 @@ export default function App() {
           })()}
         <footer className="page-footer">
           <span>同桌 · 让每一局都有记录</span>
-          <span>LOCAL FIRST / V0.1</span>
+          <span>CLOUD / V0.2</span>
         </footer>
       </main>
       {modal}
     </div>
+  );
+}
+function LoginGate({ state, message, busy, onLogin, onRetry }: {
+  state: "checking" | "login" | "error";
+  message: string;
+  busy: boolean;
+  onLogin: (password: string) => Promise<void>;
+  onRetry: () => Promise<void>;
+}) {
+  const [password, setPassword] = useState("");
+  return (
+    <main className="login-screen">
+      <div className="login-card">
+        <div className="brand-symbol">♧</div>
+        <h1>同桌</h1>
+        <p>好朋友，同一桌。输入内测访问密码，继续记录每一局。</p>
+        {state === "checking" ? <p role="status">正在连接云端…</p> :
+          state === "error" ? (
+            <>
+              <p className="error" role="alert">{message || "云端暂时不可用，请检查网络后重试。"}</p>
+              <button className="primary" onClick={() => void onRetry()}>重试连接</button>
+            </>
+          ) : (
+            <form onSubmit={(event) => {
+              event.preventDefault();
+              void onLogin(password).finally(() => setPassword(""));
+            }}>
+              <label htmlFor="access-password">内测访问密码</label>
+              <input id="access-password" type="password" autoComplete="current-password"
+                required value={password} onChange={(event) => setPassword(event.target.value)} />
+              {message && <p className="error" role="alert">{message}</p>}
+              <button className="primary" type="submit" disabled={busy || !password}>进入计分器</button>
+            </form>
+          )}
+      </div>
+    </main>
   );
 }
 function Metric({

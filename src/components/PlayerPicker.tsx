@@ -10,9 +10,21 @@ export function PlayerPicker({
   players: Player[];
   selected: string[];
   onChange: (ids: string[]) => void;
-  onAdd?: (name: string) => string | undefined;
+  onAdd?: (name: string) => Promise<string | undefined>;
 }) {
   const [name, setName] = useState("");
+  const [adding, setAdding] = useState(false);
+  async function add() {
+    if (!onAdd || adding) return;
+    setAdding(true);
+    try {
+      const id = await onAdd(name);
+      if (id) {
+        setName("");
+        if (selected.length < 5) onChange([...selected, id]);
+      }
+    } finally { setAdding(false); }
+  }
   return (
     <div>
       <div className="section-title">
@@ -54,31 +66,22 @@ export function PlayerPicker({
             aria-label="新玩家昵称"
             placeholder="输入昵称，快速添加朋友"
             maxLength={30}
+            disabled={adding}
             value={name}
             onChange={(e) => setName(e.target.value)}
             onKeyDown={(e) => {
               if (e.key === "Enter") {
                 e.preventDefault();
-                const id = onAdd(name);
-                if (id) {
-                  setName("");
-                  if (selected.length < 5) onChange([...selected, id]);
-                }
+                void add();
               }
             }}
           />
           <button
             type="button"
-            disabled={!name.trim()}
-            onClick={() => {
-              const id = onAdd(name);
-              if (id) {
-                setName("");
-                if (selected.length < 5) onChange([...selected, id]);
-              }
-            }}
+            disabled={!name.trim() || adding}
+            onClick={() => void add()}
           >
-            添加
+            {adding ? "添加中…" : "添加"}
           </button>
         </div>
       )}

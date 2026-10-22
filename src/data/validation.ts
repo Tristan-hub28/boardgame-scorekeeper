@@ -1,8 +1,7 @@
 import { assertFive, calculate, validateScheme } from "../domain/rules";
 import type { Database, RoundData } from "../domain/types";
 
-// Validate references as well as shape before any saved data reaches the UI.
-// Keep the original localStorage value untouched if a record is damaged.
+// Validate references as well as shape before server data reaches the UI.
 export function validateDatabase(db: Database): void {
   const check = (condition: unknown) => {
     if (!condition) throw new Error("Invalid database");

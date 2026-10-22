@@ -1,8 +1,7 @@
 # Web V0.2 server API
 
-This phase adds Vercel Node.js Functions. The V0.1 React UI still uses local
-storage; the next phase will replace that adapter with same-origin API calls.
-No old local data is uploaded automatically.
+This version adds Vercel Node.js Functions and connects the React UI to them.
+Supabase is the only business data source. Old V0.1 local data is not uploaded.
 
 ## Server configuration
 
@@ -102,10 +101,23 @@ the original player lineup, scheme, mode, and date.
 against the configured Supabase database, then rolls back its entire test
 transaction; it does not retain test business or authentication rows.
 
-## Frontend connection in the next phase
+`pnpm test:browser` runs the React UI in Edge against an in-memory API mock.
+It tests login, room and round flows, network retry, conflict handling, reload,
+and logout without writing to Supabase.
 
-Replace `src/data/storage.ts` calls in `src/App.tsx` with a same-origin API
-adapter. Add a shared-password login screen, call `/api/auth/session` on load,
-send `X-CSRF-Token` and stable request IDs on writes, and refresh `/api/data`
-after successful writes or 409 conflicts. Keep the existing domain rules,
-components, CSS, and ranking calculations; the server also checks the rules.
+## Local frontend development
+
+Keep the existing `DATABASE_URL` and optional certificate settings in ignored
+`.env.local`. Run `pnpm auth:local` once and enter a shared test password twice
+at the hidden prompts. This writes `APP_ORIGIN=http://localhost:5173`, a scrypt
+password hash, and a random session signing secret to that ignored file. It
+does not print the password or secret. Run `pnpm dev` to start both the local
+API on `127.0.0.1:8787` and Vite on `localhost:5173`; Vite proxies `/api`.
+Use `http://localhost:5173` in the browser so the origin check matches.
+
+The frontend keeps the CSRF token only in memory, calls `/api/auth/session`
+after reload, sends stable request IDs on writes, and reloads `/api/data`
+after success. On an ambiguous network failure, “重试同一请求” reuses the request
+ID. On 409 it blocks further edits until the user refreshes. Session cookies
+are `HttpOnly`, `Secure`, and `SameSite=Strict`. Local development on localhost
+supports Secure cookies in modern browsers.

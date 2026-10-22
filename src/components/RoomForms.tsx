@@ -29,8 +29,8 @@ export function RoomForm({
 }: {
   db: Database;
   schemes: Scheme[];
-  quickAdd: (name: string) => string | undefined;
-  onSaveScheme: (s: Scheme) => boolean;
+  quickAdd: (name: string) => Promise<string | undefined>;
+  onSaveScheme: (s: Scheme) => Promise<boolean>;
   onCreate: (name: string, ids: string[], s: Scheme, m: Mode) => void;
 }) {
   const [name, setName] = useState("朋友保皇局");
@@ -49,10 +49,12 @@ export function RoomForm({
         </button>
         <SchemeEditor
           onSave={(s) => {
-            if (onSaveScheme(s)) {
-              setSchemeKey(`${s.id}:${s.version}`);
-              setEditing(false);
-            }
+            void onSaveScheme(s).then((ok) => {
+              if (ok) {
+                setSchemeKey(`${s.id}:${s.version}`);
+                setEditing(false);
+              }
+            });
           }}
         />
       </>
@@ -148,7 +150,7 @@ export function MembersForm({
 }: {
   db: Database;
   room: Room;
-  quickAdd: (name: string) => string | undefined;
+  quickAdd: (name: string) => Promise<string | undefined>;
   onSave: (ids: string[]) => void;
 }) {
   const [ids, setIds] = useState(room.currentPlayerIds);
