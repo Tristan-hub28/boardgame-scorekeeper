@@ -1,4 +1,4 @@
-import type { Mode, Outcome, Role, Scheme } from "./types";
+import type { Mode, Outcome, Role, RuleVersion, Scheme } from "./types";
 import { judgeSolo, soloOutcomeNames } from "./solo";
 export const rankNames = ["头科", "二科", "三科", "二落", "大落"];
 export const roleNames: Record<Role, string> = {
@@ -15,7 +15,9 @@ export function assertFive(ids: string[]) {
   if (ids.length !== 5 || new Set(ids).size !== 5 || ids.some((id) => !id))
     throw new Error("必须选择五位不同的玩家");
 }
-export function judge(emperorRank: number, guardRank: number): Outcome {
+export const CURRENT_RULE_VERSION: RuleVersion = 2;
+export function judge(emperorRank: number, guardRank: number, ruleVersion: RuleVersion = CURRENT_RULE_VERSION): Outcome {
+  if (ruleVersion !== 1 && ruleVersion !== 2) throw new Error("无效胜负规则版本");
   if (
     ![emperorRank, guardRank].every(
       (n) => Number.isInteger(n) && n >= 1 && n <= 5,
@@ -23,9 +25,16 @@ export function judge(emperorRank: number, guardRank: number): Outcome {
     emperorRank === guardRank
   )
     throw new Error("皇帝和侍卫必须具有不同且有效的名次");
-  if (emperorRank <= 3 && guardRank <= 3) return "royal";
-  if (emperorRank >= 3 && guardRank >= 3) return "civilian";
-  return "draw";
+  if (ruleVersion === 1) {
+    if (emperorRank <= 3 && guardRank <= 3) return "royal";
+    if (emperorRank >= 3 && guardRank >= 3) return "civilian";
+    return "draw";
+  }
+  const low = Math.min(emperorRank, guardRank);
+  const high = Math.max(emperorRank, guardRank);
+  if ((low === 1 && high <= 4) || (low === 2 && high === 3)) return "royal";
+  if ((low === 1 && high === 5) || (low === 2 && high === 4)) return "draw";
+  return "civilian";
 }
 export function roleFor(id: string, emperorId: string, guardId: string): Role {
   return id === emperorId ? "emperor" : id === guardId ? "guard" : "civilian";
@@ -95,7 +104,9 @@ export function calculate(
   order: string[],
   scheme: Scheme,
   mode: Mode,
+  ruleVersion: RuleVersion = CURRENT_RULE_VERSION,
 ) {
+  if (ruleVersion !== 1 && ruleVersion !== 2) throw new Error("无效胜负规则版本");
   assertFive(ids);
   assertFive(order);
   validateScheme(scheme);
@@ -109,7 +120,7 @@ export function calculate(
     throw new Error("本局方案尚未配置独保积分，不能自动结算");
   const outcome = solo
     ? judgeSolo(order.indexOf(emperorId) + 1)
-    : judge(order.indexOf(emperorId) + 1, order.indexOf(guardId) + 1);
+    : judge(order.indexOf(emperorId) + 1, order.indexOf(guardId) + 1, ruleVersion);
   const autoScores = Object.fromEntries(
     ids.map((id) => {
       const role = roleFor(id, emperorId, guardId);

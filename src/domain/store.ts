@@ -1,4 +1,4 @@
-import { assertFive, calculate, roundPoints, validateScheme } from "./rules";
+import { assertFive, calculate, CURRENT_RULE_VERSION, roundPoints, validateScheme } from "./rules";
 import type {
   Database,
   Mode,
@@ -127,6 +127,7 @@ export function saveRound(
   const playerIds = old?.playerIds ?? room.currentPlayerIds;
   const scheme = structuredClone(old?.scheme ?? room.scheme);
   const mode = old?.mode ?? room.mode;
+  const ruleVersion = old ? (old.ruleVersion ?? 1) : CURRENT_RULE_VERSION;
   const { outcome, autoScores } = calculate(
     playerIds,
     input.emperorId,
@@ -134,6 +135,7 @@ export function saveRound(
     input.order,
     scheme,
     mode,
+    ruleVersion,
   );
   const finalScores = input.finalScores ?? autoScores;
   if (
@@ -152,6 +154,7 @@ export function saveRound(
   )
     throw new Error("手动改分必须填写原因");
   const data: RoundData = {
+    ruleVersion,
     playerIds: [...playerIds],
     playerNames:
       old?.playerNames ??

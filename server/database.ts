@@ -107,6 +107,7 @@ export async function loadDatabase(client: DbClient): Promise<Database> {
       emperorId: r.emperor_id, guardId: r.guard_id,
       order: [...seats].sort((a, b) => a.finish_rank - b.finish_rank).map((p) => p.player_id),
       outcome: r.outcome, scheme: r.scheme_snapshot, mode: r.mode,
+      ruleVersion: r.rule_version,
       autoScores: Object.fromEntries(seats.map((p) => [p.player_id, score(p.auto_score)])),
       finalScores: Object.fromEntries(seats.map((p) => [p.player_id, score(p.final_score)])),
       adjustmentReason: r.adjustment_reason,
@@ -193,10 +194,10 @@ export async function saveChanges(client: DbClient, before: Database, after: Dat
          (id, room_id, number, game_type, membership_version, config_version, rule_version,
           scheme_id, scheme_version, scheme_snapshot, mode, emperor_id, guard_id, outcome,
           adjustment_reason, created_at, updated_at)
-         values($1,$2,$3,$4,$5,$6,1,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
+         values($1,$2,$3,$4,$5,$6,$17,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
         [r.id, r.roomId, r.number, r.gameType, room.memberships.length, room.configHistory.length,
           r.scheme.id, r.scheme.version, r.scheme, r.mode, r.emperorId, r.guardId,
-          r.outcome, r.adjustmentReason, r.createdAt, r.updatedAt],
+          r.outcome, r.adjustmentReason, r.createdAt, r.updatedAt, r.ruleVersion ?? 1],
       );
       for (const [i, id] of r.playerIds.entries()) await client.query(
         `insert into public.round_players
@@ -217,8 +218,8 @@ export async function saveChanges(client: DbClient, before: Database, after: Dat
       await client.query(
         `insert into public.round_revisions
          (round_id, previous_version, edited_at, reason, previous_rule_version, previous_data)
-         values($1,$2,$3,$4,1,$5)`,
-        [r.id, previousVersion, revision.at, revision.reason, revision.previous],
+         values($1,$2,$3,$4,$6,$5)`,
+        [r.id, previousVersion, revision.at, revision.reason, revision.previous, revision.previous.ruleVersion ?? 1],
       );
       await client.query(
         `update public.rounds set emperor_id=$2, guard_id=$3, outcome=$4,

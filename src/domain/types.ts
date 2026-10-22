@@ -1,6 +1,7 @@
 export type GameType = "baohuang";
 export type Role = "emperor" | "guard" | "civilian";
 export type Outcome = "royal" | "draw" | "civilian";
+export type RuleVersion = 1 | 2;
 export type Mode = "standard" | "combined";
 export type SoloRole = "emperor" | "civilian";
 export interface SoloScoring {
@@ -49,6 +50,8 @@ export interface Room {
   configHistory: ConfigChange[];
 }
 export interface RoundData {
+  // Missing in V0.1/V0.2 snapshots; those records use version 1.
+  ruleVersion?: RuleVersion;
   playerIds: string[];
   playerNames: Record<string, string>;
   emperorId: string;

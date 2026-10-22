@@ -25,6 +25,6 @@ pnpm test
 pnpm build
 ```
 
-测试通过后提交并推送到 GitHub 的 `main`，Netlify 会自动构建并发布。涉及数据库结构的更新须先编写、验证并执行新的 Supabase migration；新增或修改环境变量后需重新部署。部署设置见 [Netlify 文档](docs/web-v0.2-netlify.md)。
+V0.3 每项功能使用独立开发分支；完成相关测试、全部回归测试和本地提交后，报告修改与风险。推送、合并 `main`、生产 migration 和发布均须用户明确确认。确认后按兼容顺序执行必要的新 migration，再合并并推送 `main`，由 Netlify 自动部署；不得修改已执行的历史 migration。部署后验证现有房间、积分、历史战绩与登录。部署设置见 [Netlify 文档](docs/web-v0.2-netlify.md)，当前普通保皇规则变更及回退方案见 [V0.3 规则说明](docs/web-v0.3-baohuang.md)。
 
 版本变化见 [更新日志](CHANGELOG.md)。V0.1 的本地启动、玩法与界面说明保留在 [历史文档](docs/web-v0.1.md)。

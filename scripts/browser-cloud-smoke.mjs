@@ -1,26 +1,21 @@
 // Browser QA against an in-memory API that follows the server command contract.
 // It never connects to, writes to, or clears the Supabase project.
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { emptyDatabase } from "../src/domain/store.ts";
 import { applyCommand } from "../server/commands.ts";
+import { calculate } from "../src/domain/rules.ts";
 
 const origin = "http://127.0.0.1:5174";
-const vite = spawn(process.execPath, ["node_modules/vite/bin/vite.js", "--host", "127.0.0.1", "--port", "5174", "--strictPort"], {
-  cwd: process.cwd(), stdio: "ignore", windowsHide: true,
+const vite = await createServer({
+  configFile: false,
+  cacheDir: `test-results/vite-browser-${process.pid}`,
+  server: { host: "127.0.0.1", port: 5174, strictPort: true },
 });
-async function ready() {
-  for (let i = 0; i < 80; i++) {
-    if (vite.exitCode !== null) throw new Error(`Vite exited: ${vite.exitCode}`);
-    try { if ((await fetch(origin)).ok) return; } catch { /* waiting */ }
-    await new Promise((resolve) => setTimeout(resolve, 250));
-  }
-  throw new Error("Vite did not become ready");
-}
 let browser;
 try {
-  await ready();
+  await vite.listen();
   browser = await chromium.launch({ executablePath: process.env.EDGE_PATH || "C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe", headless: true });
   const context = await browser.newContext({ viewport: { width: 1440, height: 1050 }, locale: "zh-CN" });
   const page = await context.newPage();
@@ -187,9 +182,48 @@ try {
   assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), "mobile players page must not overflow");
   assert.equal(db.players.length, 7);
   assert.equal(commands.filter((item) => item.action === "round.save").length, 3);
+  // Exercise every V0.3 result through the actual editor, preview, API command and reload.
+  await page.setViewportSize({ width: 1440, height: 1050 });
+  await page.getByRole("navigation").getByRole("button", { name: /概览/ }).click();
+  await page.locator(".room-card").first().click();
+  const lineup = db.rooms[0].currentPlayerIds;
+  const names = lineup.map(id => db.players.find(p => p.id === id).name);
+  const outcomes = { royal: "皇帝阵营胜", draw: "平局", civilian: "平民阵营胜" };
+  const pairs = [[1,2,"royal"], [1,3,"royal"], [1,4,"royal"], [2,3,"royal"],
+    [1,5,"draw"], [2,4,"draw"], [2,5,"civilian"], [3,4,"civilian"], [3,5,"civilian"], [4,5,"civilian"]];
+  for (const [a,b,outcome] of pairs) for (const [e,g] of [[a,b],[b,a]]) {
+    await click("＋ 记录新一局");
+    await page.getByLabel("选择皇帝").selectOption(lineup[e-1]);
+    await page.getByLabel("选择侍卫").selectOption(lineup[g-1]);
+    for (const name of names) await dialog().locator(".order-players button").filter({ hasText: name }).click();
+    await dialog().getByRole("heading", { name: outcomes[outcome], exact: true }).waitFor();
+    await click("预览本局结果");
+    await dialog().getByRole("heading", { name: outcomes[outcome], exact: true }).waitFor();
+    await click("确认保存本局");
+    await dialog().waitFor({ state: "hidden" });
+    assert.equal(db.rounds.at(-1).outcome, outcome);
+    assert.equal(db.rounds.at(-1).ruleVersion, 2);
+  }
+  // A legacy (1,4) draw must remain readable and editable under its original rules.
+  const old = db.rounds.at(-1);
+  old.emperorId = lineup[0]; old.guardId = lineup[3]; old.ruleVersion = 1;
+  Object.assign(old, calculate(lineup, old.emperorId, old.guardId, lineup, old.scheme, old.mode, 1));
+  old.finalScores = { ...old.autoScores };
+  db.revision++;
+  await page.reload();
+  await page.locator(".room-card").first().click();
+  await page.locator(".round-card").filter({ hasText: `第 ${old.number} 局` }).getByRole("button", { name: "修改记录", exact: true }).click();
+  await dialog().getByRole("heading", { name: "平局", exact: true }).waitFor();
+  await page.getByLabel("历史修改原因").fill("确认旧局规则保持不变");
+  await click("预览本局结果");
+  await dialog().getByRole("heading", { name: "平局", exact: true }).waitFor();
+  await click("确认保存修改");
+  await dialog().waitFor({ state: "hidden" });
+  assert.equal(db.rounds.find(r => r.id === old.id).outcome, "draw");
+  assert.equal(db.rounds.find(r => r.id === old.id).ruleVersion, 1);
   assert.deepEqual(errors, []);
-  console.log("PASS: browser login, players, room, round, ranking, history edit, replacement, mode, revoke, reload, idempotent retry, conflict, refresh and logout.");
+  console.log("PASS: browser login, players, room, round, ranking, history edit, replacement, mode, revoke, reload, idempotent retry, conflict, refresh, logout, all 20 V0.3 outcomes and legacy rule edits.");
 } finally {
   if (browser) await browser.close();
-  vite.kill();
+  await vite.close();
 }

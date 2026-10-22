@@ -3,7 +3,8 @@ import assert from "node:assert/strict";
 import { randomBytes, randomUUID } from "node:crypto";
 import { createPasswordHash, loginWithClient, requireSession, revokeSession, sessionCookie } from "../server/auth";
 import { ApiError } from "../server/commands";
-import { getPool, loadDatabase, saveChanges } from "../server/database";
+import { loadDatabase, saveChanges } from "../server/database";
+import { localDatabase } from "./local-database";
 import { executeCommand, type WriteCommandRequest } from "../server/http";
 import { rankPlayers } from "../src/domain/rankings";
 import type { Scheme } from "../src/domain/types";
@@ -11,14 +12,10 @@ import type { Scheme } from "../src/domain/types";
 // This test uses one PostgreSQL transaction and always rolls it back. It must
 // never use a production site session, and it leaves no players or auth rows.
 test("Supabase API business and auth integration, rolled back", async () => {
-  if (!process.env.DATABASE_URL) throw new Error("Set DATABASE_URL in ignored .env.local first");
   process.env.APP_ORIGIN = "http://localhost:5173";
   process.env.AUTH_SECRET = randomBytes(32).toString("hex");
   process.env.ACCESS_PASSWORD_HASH = await createPasswordHash("integration-only password 1234");
-  const client = await getPool().connect().catch((error: unknown) => {
-    const code = error && typeof error === "object" && "code" in error ? String(error.code) : "UNKNOWN";
-    throw new Error(`Database connection failed (${code}); check the local URL, password and TLS certificate`);
-  });
+  const { client, engine } = await localDatabase();
   let initialRevision = 0;
   let testPlayerId = "";
   try {
@@ -143,7 +140,6 @@ test("Supabase API business and auth integration, rolled back", async () => {
     const state = await client.query("select revision from public.scorekeeper_state where id=true");
     assert.equal(Number(state.rows[0].revision), initialRevision);
     if (testPlayerId) assert.equal((await client.query("select id from public.players where id=$1", [testPlayerId])).rowCount, 0);
-    client.release();
-    await getPool().end();
+    await engine.close();
   }
 });

@@ -1,6 +1,7 @@
 import { useState } from "react";
 import {
   calculate,
+  CURRENT_RULE_VERSION,
   outcomeLabel,
   judge,
   rankNames,
@@ -44,11 +45,12 @@ export function RoundEditor({
   const scheme = initial?.scheme ?? room.scheme,
     mode = initial?.mode ?? room.mode;
   const solo = !!emperor && emperor === guard;
+  const ruleVersion = initial ? (initial.ruleVersion ?? 1) : CURRENT_RULE_VERSION;
   let computed: ReturnType<typeof calculate> | undefined;
   let calculationError = "";
   if (emperor && guard && order.length === 5) {
     try {
-      computed = calculate(ids, emperor, guard, order, scheme, mode);
+      computed = calculate(ids, emperor, guard, order, scheme, mode, ruleVersion);
     } catch (e) {
       calculationError = (e as Error).message;
     }
@@ -57,7 +59,7 @@ export function RoundEditor({
     emperor && guard && order.length === 5
       ? solo
         ? judgeSolo(order.indexOf(emperor) + 1)
-        : judge(order.indexOf(emperor) + 1, order.indexOf(guard) + 1)
+        : judge(order.indexOf(emperor) + 1, order.indexOf(guard) + 1, ruleVersion)
       : undefined;
   const scores = computed
     ? Object.fromEntries(
@@ -114,7 +116,7 @@ export function RoundEditor({
       <div className="notice">
         {scheme.name} · v{scheme.version} ·{" "}
         {mode === "standard" ? "标准计分" : "综合计分"}
-        {initial && " · 修改沿用原局方案和参与名单"}
+        {initial && " · 修改沿用原局胜负规则、积分方案和参与名单"}
       </div>
       {!preview ? (
         <>

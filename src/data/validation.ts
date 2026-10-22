@@ -69,6 +69,7 @@ export function validateDatabase(db: Database): void {
       r.order,
       r.scheme,
       r.mode,
+      r.ruleVersion === undefined ? 1 : r.ruleVersion,
     );
     check(
       r.outcome === expected.outcome && typeof r.adjustmentReason === "string",

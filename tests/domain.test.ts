@@ -88,11 +88,11 @@ function input(ids: string[]) {
   };
 }
 const table: (Outcome | null)[][] = [
-  [null, "royal", "royal", "draw", "draw"],
-  ["royal", null, "royal", "draw", "draw"],
+  [null, "royal", "royal", "royal", "draw"],
+  ["royal", null, "royal", "draw", "civilian"],
   ["royal", "royal", null, "civilian", "civilian"],
-  ["draw", "draw", "civilian", null, "civilian"],
-  ["draw", "draw", "civilian", "civilian", null],
+  ["royal", "draw", "civilian", null, "civilian"],
+  ["draw", "civilian", "civilian", "civilian", null],
 ];
 for (let e = 1; e <= 5; e++)
   for (let g = 1; g <= 5; g++) {
@@ -316,7 +316,7 @@ test("标准模式精确基础分，忽略综合参数；三种结果转化为�
   );
   saveRound(db, room.id, {
     ...input(ids),
-    order: [ids[0], ids[2], ids[3], ids[1], ids[4]],
+    order: [ids[0], ids[2], ids[3], ids[4], ids[1]],
   });
   saveRound(db, room.id, {
     ...input(ids),

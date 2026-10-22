@@ -93,13 +93,15 @@ The server calculates outcome and automatic scores using the existing
 TypeScript rules. Manual final scores require a reason. Writes lock the global
 revision row and use one PostgreSQL transaction for all affected tables,
 including history and the idempotency record. Historical corrections retain
-the original player lineup, scheme, mode, and date.
+the original player lineup, scheme, mode, rule version, and date.
 
 ## Validation
 
-`pnpm test` runs the V0.1 suite plus server unit tests. `pnpm test:db` runs
-against the configured Supabase database, then rolls back its entire test
-transaction; it does not retain test business or authentication rows.
+`pnpm test` runs all unit tests plus migration and server/database integration tests.
+`pnpm test:db` runs the rule/migration and API/auth integration subset. Both use
+disposable local PGlite PostgreSQL databases, apply the actual migrations, and
+never read `.env.local` or connect to production. PGlite tests do not replace
+post-deployment checks of Supabase connectivity, TLS or Netlify sessions.
 
 `pnpm test:browser` runs the React UI in Edge against an in-memory API mock.
 It tests login, room and round flows, network retry, conflict handling, reload,
