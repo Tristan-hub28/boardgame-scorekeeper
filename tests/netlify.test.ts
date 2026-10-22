@@ -7,7 +7,7 @@ const request = (path: string, init?: RequestInit) => new Request(`${origin}${pa
 
 test("Netlify function serves all existing /api routes before the SPA fallback", async () => {
   assert.deepEqual(config.path, ["/api", "/api/*"]);
-  assert.equal(config.region, "nrt");
+  assert.equal("region" in config, false);
   for (const path of [
     "/api/auth/session", "/api/data", "/api/leaderboard", "/api/history", "/api/export",
   ]) {

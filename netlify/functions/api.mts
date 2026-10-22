@@ -6,7 +6,7 @@ import {
 // Netlify supplies this field from its request context, not from client headers.
 interface NetlifyContext { ip?: string; }
 
-export const config = { path: ["/api", "/api/*"], region: "nrt" };
+export const config = { path: ["/api", "/api/*"] };
 
 const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/auth/logout": handleLogout,

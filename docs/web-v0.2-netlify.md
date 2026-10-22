@@ -28,8 +28,10 @@ function instance) and unnamed SQL queries. A multi-statement write stays on
 one checked-out client from `BEGIN` through `COMMIT` or `ROLLBACK`. It does not
 need a new database migration or data import for this hosting change.
 
-The function is configured for Netlify's Tokyo (`nrt`) region, near the Seoul
-database. The browser continues to call relative `/api` URLs on the same HTTPS
+The function uses Netlify's default region because the current plan does not
+support configuring function regions. The Supabase database remains in Seoul;
+cross-region requests may add latency. The browser continues to call relative
+`/api` URLs on the same HTTPS
 origin. Login and writes require `APP_ORIGIN` to match that exact origin; each
 preview hostname would need its own matching setting if previews are to allow
 writes. The session cookie is `HttpOnly; Secure; SameSite=Strict` and cannot be
