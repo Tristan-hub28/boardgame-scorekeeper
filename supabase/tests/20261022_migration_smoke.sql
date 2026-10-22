@@ -161,6 +161,11 @@ begin
   ) values (round_id, 0, 'Migration test edit', 1, previous_data);
   update public.rounds set row_version = 1, updated_at = now(),
     adjustment_reason = 'Migration test edit' where id = round_id;
+  -- Historical corrections may exchange two finish ranks in one transaction.
+  update public.round_players set
+    finish_rank = case finish_rank when 1 then 2 when 2 then 1 else finish_rank end,
+    round_version = round_version + 1
+    where public.round_players.round_id = test_round;
   set constraints all immediate;
 
   rejected := false;
@@ -194,6 +199,7 @@ begin
       round_id, player_id, seat_index, finish_rank,
       player_name_snapshot, auto_score, final_score
     ) values (round_id, player_ids[2], 2, 1, 'Migration test 2', 3, 3);
+    set constraints round_players_round_id_finish_rank_key immediate;
   exception when unique_violation then rejected := true;
   end;
   if not rejected then raise exception 'Duplicate finish rank was accepted'; end if;
