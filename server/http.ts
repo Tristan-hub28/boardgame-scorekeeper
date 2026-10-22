@@ -11,6 +11,17 @@ const json = (body: unknown, status = 200, extra?: Record<string, string>): Resp
 const allowed = (method: string, request: Request) => {
   if (request.method !== method) throw new ApiError(405, "请求方式无效", "METHOD_NOT_ALLOWED");
 };
+function failureCategory(error: unknown): string {
+  if (!error || typeof error !== "object") return "unknown";
+  const code = "code" in error ? error.code : undefined;
+  if (typeof code === "string" && /^[A-Za-z0-9_]{2,48}$/.test(code)) return `code:${code}`;
+  const message = error instanceof Error ? error.message : "";
+  if (message.startsWith("DATABASE_URL ")) return "database_url_configuration";
+  if (message.startsWith("APP_ORIGIN ")) return "app_origin_configuration";
+  if (message.startsWith("ACCESS_PASSWORD_HASH ")) return "password_hash_configuration";
+  if (message.startsWith("AUTH_SECRET ")) return "auth_secret_configuration";
+  return "unknown";
+}
 async function body(request: Request): Promise<Record<string, unknown>> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json"))
     throw new ApiError(415, "需要 JSON 请求", "UNSUPPORTED_MEDIA_TYPE");
@@ -32,6 +43,8 @@ export function handleError(error: unknown): Response {
   // Domain validation errors are user-facing; configuration and SQL errors are not.
   if (error instanceof Error && (/^(请|必须|只有|已|无效|昵称|本局|玩家|房间|对局|历史|手动|积分|皇帝|出牌|更换)/.test(error.message)))
     return json({ error: "INVALID_DATA", message: error.message }, 400);
+  // Log only a fixed category or sanitized error code; messages can contain credentials.
+  console.error("scorekeeper unexpected API error:", failureCategory(error));
   return json({ error: "SERVER_ERROR", message: "服务暂时不可用" }, 500);
 }
 
