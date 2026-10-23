@@ -1,5 +1,8 @@
 import type { Database } from "../domain/types";
 import { validateDatabase } from "./validation";
+import { parseBackup } from "./backup";
+import type { ImportChoices, ImportPreview } from "../domain/import-plan";
+import type { CommitImportRequest, ImportReport, PreparedImport } from "../../server/import-service";
 
 export class CloudError extends Error {
   constructor(
@@ -77,10 +80,23 @@ export class CloudStore {
   }
 
   async exportData(): Promise<string> {
-    const db = await this.request<Database>("/api/export");
-    try { validateDatabase(db); }
+    const db = await this.request<unknown>("/api/export");
+    try { parseBackup(db, false); }
     catch { throw new CloudError(500, "BAD_DATA", "导出数据校验失败，请稍后重试。"); }
     return JSON.stringify(db);
+  }
+
+  async previewImport(backup: unknown, choices: ImportChoices, expectedRevision: number): Promise<ImportPreview> {
+    return this.request("/api/import/preview", { method: "POST", headers: this.writeHeaders(), body: JSON.stringify({ backup, choices, expectedRevision }) });
+  }
+  async prepareImport(backup: unknown, choices: ImportChoices, expectedRevision: number): Promise<PreparedImport> {
+    return this.request("/api/import/prepare", { method: "POST", headers: this.writeHeaders(), body: JSON.stringify({ backup, choices, expectedRevision }) });
+  }
+  async commitImport(input: CommitImportRequest): Promise<ImportReport> {
+    return this.request("/api/import/commit", { method: "POST", headers: this.writeHeaders(), body: JSON.stringify(input) });
+  }
+  async importResult(requestId: string): Promise<{ report: ImportReport | null }> {
+    return this.request(`/api/import/result?requestId=${encodeURIComponent(requestId)}`);
   }
 
   private writeHeaders(): HeadersInit {

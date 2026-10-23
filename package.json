@@ -11,6 +11,8 @@
     "test": "tsx --test tests/*.test.ts tests/server-db.integration.ts",
     "test:db": "tsx --test tests/baohuang-v2.test.ts tests/server-db.integration.ts",
     "test:browser": "node --import tsx scripts/browser-cloud-smoke.mjs",
+    "test:import": "tsx --test tests/import.test.ts",
+    "test:browser:import": "node --import tsx scripts/browser-import.mjs",
     "auth:setup": "tsx scripts/create-access-hash.ts",
     "auth:local": "tsx scripts/configure-local-auth.ts",
     "db:password": "tsx scripts/set-database-password.ts",

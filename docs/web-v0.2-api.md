@@ -54,7 +54,7 @@ local storage. The CSRF token belongs in application memory.
 | `GET /api/data` | Complete current `Database` shape, including global `revision`. |
 | `GET /api/leaderboard?roomId=...&kind=points&month=YYYY-MM` | Room or global ranking, recomputed from effective rounds. `kind` can also be `winRate`, `emperorCount`, or `guardCount`. |
 | `GET /api/history?roomId=...&playerId=...` | Historical rounds, including revoked and corrected records, plus player stats when `playerId` is supplied. |
-| `GET /api/export` | Downloadable cloud JSON export of the same `Database` shape. |
+| `GET /api/export` | V0.2: raw `Database`. Unreleased V0.3: versioned backup envelope containing `data` plus exact historical version references. |
 
 ## Writes
 
@@ -97,6 +97,12 @@ the original player lineup, scheme, mode, rule version, and date.
 
 ## Validation
 
+The unreleased V0.3 import API adds authenticated `POST /api/import/preview`,
+`POST /api/import/prepare`, `POST /api/import/commit`, and
+`GET /api/import/result?requestId=UUID`. POST requests require Origin and CSRF.
+See [backup import documentation](web-v0.3-backup-import.md) for payloads,
+format compatibility, limits, migration order, and recovery constraints.
+
 `pnpm test` runs all unit tests plus migration and server/database integration tests.
 `pnpm test:db` runs the rule/migration and API/auth integration subset. Both use
 disposable local PGlite PostgreSQL databases, apply the actual migrations, and
@@ -106,6 +112,11 @@ post-deployment checks of Supabase connectivity, TLS or Netlify sessions.
 `pnpm test:browser` runs the React UI in Edge against an in-memory API mock.
 It tests login, room and round flows, network retry, conflict handling, reload,
 and logout without writing to Supabase.
+
+`pnpm test:import` runs format, planning and PostgreSQL import tests.
+`pnpm test:browser:import` runs the import UI against an isolated local
+PostgreSQL adapter, including a lost response followed by page reload and
+request recovery. Neither accesses production.
 
 ## Local frontend development
 

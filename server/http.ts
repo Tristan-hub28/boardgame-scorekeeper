@@ -4,6 +4,7 @@ import { ApiError, applyCommand, type Command } from "./commands";
 import { loadDatabase, saveChanges, transaction, type DbClient } from "./database";
 import { rankPlayers, type RankingKind } from "../src/domain/rankings";
 import { statistics } from "../src/domain/store";
+import { loadBackup } from "./backup";
 
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
 const json = (body: unknown, status = 200, extra?: Record<string, string>): Response =>
@@ -193,7 +194,7 @@ export async function handleExport(request: Request): Promise<Response> {
   try {
     allowed("GET", request);
     await requireSession(request);
-    const db = await transaction(loadDatabase, true);
+    const db = await transaction(loadBackup, true);
     return json(db, 200, { "Content-Disposition": `attachment; filename="boardgame-scorekeeper-${new Date().toISOString().slice(0, 10)}.json"` });
   } catch (error) { return handleError(error); }
 }

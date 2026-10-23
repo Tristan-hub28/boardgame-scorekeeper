@@ -2,6 +2,7 @@ import {
   handleCommand, handleData, handleExport, handleHistory, handleLeaderboard,
   handleLogin, handleLogout, handleSession, handleError,
 } from "../../server/http";
+import { importHandler } from "../../server/import-http";
 
 // Netlify supplies this field from its request context, not from client headers.
 interface NetlifyContext { ip?: string; }
@@ -16,6 +17,10 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/leaderboard": handleLeaderboard,
   "/api/history": handleHistory,
   "/api/export": handleExport,
+  "/api/import/preview": importHandler("preview"),
+  "/api/import/prepare": importHandler("prepare"),
+  "/api/import/commit": importHandler("commit"),
+  "/api/import/result": importHandler("result"),
 };
 
 export default async function handler(request: Request, context: NetlifyContext): Promise<Response> {

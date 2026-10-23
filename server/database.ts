@@ -176,11 +176,16 @@ export async function saveChanges(client: DbClient, before: Database, after: Dat
         [r.id, i + 1, c.at, c.scheme.id, c.scheme.version, c.mode],
       );
     }
-    if (old && !equal(old, r)) await client.query(
-      `update public.rooms set name=$2, status=$3, ended_at=$4,
-       current_membership_version=$5, current_config_version=$6 where id=$1`,
-      [r.id, r.name, r.status, r.endedAt ?? null, r.memberships.length, r.configHistory.length],
-    );
+    if (old && !equal(old, r)) {
+      const current = (await client.query("select current_membership_version,current_config_version from public.rooms where id=$1",[r.id])).rows[0];
+      await client.query(
+        `update public.rooms set name=$2, status=$3, ended_at=$4,
+         current_membership_version=$5, current_config_version=$6 where id=$1`,
+        [r.id, r.name, r.status, r.endedAt ?? null,
+          r.memberships.length > old.memberships.length ? r.memberships.length : current.current_membership_version,
+          r.configHistory.length > old.configHistory.length ? r.configHistory.length : current.current_config_version],
+      );
+    }
   }
 
   const oldRounds = new Map(before.rounds.map((r) => [r.id, r]));
@@ -189,13 +194,14 @@ export async function saveChanges(client: DbClient, before: Database, after: Dat
     if (!old) {
       const room = after.rooms.find((room) => room.id === r.roomId);
       if (!room) throw new Error("Round room is missing");
+      const current = (await client.query("select current_membership_version,current_config_version from public.rooms where id=$1",[room.id])).rows[0];
       await client.query(
         `insert into public.rounds
          (id, room_id, number, game_type, membership_version, config_version, rule_version,
           scheme_id, scheme_version, scheme_snapshot, mode, emperor_id, guard_id, outcome,
           adjustment_reason, created_at, updated_at)
          values($1,$2,$3,$4,$5,$6,$17,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
-        [r.id, r.roomId, r.number, r.gameType, room.memberships.length, room.configHistory.length,
+        [r.id, r.roomId, r.number, r.gameType, current.current_membership_version, current.current_config_version,
           r.scheme.id, r.scheme.version, r.scheme, r.mode, r.emperorId, r.guardId,
           r.outcome, r.adjustmentReason, r.createdAt, r.updatedAt, r.ruleVersion ?? 1],
       );

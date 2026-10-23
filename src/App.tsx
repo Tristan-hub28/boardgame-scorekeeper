@@ -16,9 +16,10 @@ import { RoomForm, MembersForm, SettingsForm } from "./components/RoomForms";
 import { SchemeEditor } from "./components/SchemeEditor";
 import { RoundEditor } from "./components/RoundEditor";
 import { RankingsPage } from "./components/RankingsPage";
+import { DataManagement } from "./components/DataManagement";
 
 type Page =
-  | { kind: "home" | "players" | "history" | "rankings" }
+  | { kind: "home" | "players" | "history" | "rankings" | "settings" }
   | { kind: "room" | "profile"; id: string };
 type Dialog =
   | { kind: "create" | "scheme" }
@@ -56,6 +57,7 @@ export default function App() {
   const [stale, setStale] = useState(false);
   const [allPlayers, setAllPlayers] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
+  const [importLocked, setImportLocked] = useState(false);
   const close = useCallback(() => { if (!busyRef.current) setDialog(null); }, []);
   useEffect(() => {
     let cancelled = false;
@@ -171,6 +173,7 @@ export default function App() {
     return result.ok ? result.entityId : undefined;
   }
   function go(next: Page) {
+    if (importLocked) return;
     setPage(next);
     setShowHistory(false);
     setAllPlayers(false);
@@ -193,6 +196,7 @@ export default function App() {
     { kind: "rankings", label: "排行榜", icon: "♔" },
     { kind: "players", label: "玩家库", icon: "♧" },
     { kind: "history", label: "历史战绩", icon: "◷" },
+    { kind: "settings", label: "设置", icon: "⚙" },
   ] as const;
   async function backup() {
     try {
@@ -455,7 +459,7 @@ export default function App() {
   return (
     <div className="app-shell" data-busy={busy || refreshing} aria-busy={busy || refreshing}>
       <aside className="sidebar">
-        <button className="brand" onClick={() => go({ kind: "home" })}>
+        <button className="brand" disabled={importLocked} onClick={() => go({ kind: "home" })}>
           <span className="brand-symbol">♧</span>
           <span>
             同桌<small>BOARD GAME SCOREKEEPER</small>
@@ -465,6 +469,7 @@ export default function App() {
           {navigation.map((item) => (
             <button
               key={item.kind}
+              disabled={importLocked}
               className={
                 page.kind === item.kind ||
                 (item.kind === "home" && page.kind === "room") ||
@@ -487,10 +492,10 @@ export default function App() {
             <br />
             每一局，都记得。
           </p>
-          <button className="text-button" onClick={backup}>
+          <button className="text-button" disabled={importLocked} onClick={backup}>
             ↓ 导出数据备份
           </button>
-          <button className="text-button" onClick={() => void signOut()}>
+          <button className="text-button" disabled={importLocked} onClick={() => void signOut()}>
             退出登录
           </button>
         </div>
@@ -532,6 +537,7 @@ export default function App() {
             </button>
           </div>
         )}
+        {page.kind === "settings" && <DataManagement api={api} onImported={refresh} onSessionExpired={expired} onLock={setImportLocked} />}
         {page.kind === "home" && (
           <>
             <div className="page-heading">

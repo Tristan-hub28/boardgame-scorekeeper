@@ -3,6 +3,7 @@ import {
   handleCommand, handleData, handleExport, handleHistory, handleLeaderboard,
   handleLogin, handleLogout, handleSession,
 } from "../server/http";
+import { importHandler, IMPORT_REQUEST_LIMIT } from "../server/import-http";
 
 const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/auth/login": handleLogin,
@@ -13,6 +14,10 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/leaderboard": handleLeaderboard,
   "/api/history": handleHistory,
   "/api/export": handleExport,
+  "/api/import/preview": importHandler("preview"),
+  "/api/import/prepare": importHandler("prepare"),
+  "/api/import/commit": importHandler("commit"),
+  "/api/import/result": importHandler("result"),
 };
 
 const server = createServer(async (incoming, outgoing) => {
@@ -27,7 +32,7 @@ const server = createServer(async (incoming, outgoing) => {
     for await (const chunk of incoming) {
       const data = Buffer.isBuffer(chunk) ? chunk : Buffer.from(chunk);
       size += data.length;
-      if (size > 70_000) { outgoing.writeHead(413).end(); return; }
+      if (size > (url.pathname.startsWith("/api/import/") ? IMPORT_REQUEST_LIMIT : 70_000)) { outgoing.writeHead(413).end(); return; }
       chunks.push(data);
     }
     const headers = new Headers();

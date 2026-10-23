@@ -1718,3 +1718,30 @@ main {
     scroll-behavior: auto !important;
   }
 }
+
+.data-management { max-width: 1080px; margin: 0 auto; }
+.data-panel { background: var(--surface, #fff); border: 1px solid #e7e8e4; border-radius: 18px; padding: 24px; margin-bottom: 20px; }
+.data-panel h2, .data-panel h3 { margin: 12px 0; }
+.data-panel > button { margin: 12px 8px 12px 0; }
+.data-panel > label { margin: 16px 0; }
+.data-panel input[type="file"] { max-width: 100%; }
+.import-counts { display: flex; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.import-counts span { border: 1px solid #e7e8e4; border-radius: 10px; padding: 12px; }
+.import-item { padding: 16px 0; border-bottom: 1px solid #e7e8e4; }
+.import-item > small { display: block; color: #6c756e; margin: 8px 0; overflow-wrap: anywhere; }
+.import-difference { margin: 12px 0; }
+.import-diff-row { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; margin-top: 16px; }
+.import-diff-row > strong { grid-column: 1 / -1; overflow-wrap: anywhere; }
+.import-diff-row > div { min-width: 0; }
+.import-diff-row pre { white-space: pre-wrap; overflow-wrap: anywhere; background: #f6f7f4; padding: 12px; max-height: 240px; overflow: auto; font-size: 12px; }
+.import-pagination { display: flex; align-items: center; justify-content: space-between; margin: 16px 0; }
+.import-checkbox { display: flex; align-items: flex-start; gap: 10px; margin: 20px 0; }
+.import-checkbox input { width: auto; flex: none; }
+.import-confirm { margin-top: 20px; }
+.data-management .notice, .data-management .error, .import-filename, .import-report { overflow-wrap: anywhere; }
+.import-report ul { max-height: 320px; overflow-y: auto; }
+@media (max-width: 600px) {
+  .data-panel { padding: 16px; }
+  .import-diff-row { grid-template-columns: 1fr; }
+  .import-counts span { flex: 1 1 40%; }
+}

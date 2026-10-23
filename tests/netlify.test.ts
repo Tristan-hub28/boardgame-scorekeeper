@@ -9,13 +9,13 @@ test("Netlify function serves all existing /api routes before the SPA fallback",
   assert.deepEqual(config.path, ["/api", "/api/*"]);
   assert.equal("region" in config, false);
   for (const path of [
-    "/api/auth/session", "/api/data", "/api/leaderboard", "/api/history", "/api/export",
+    "/api/auth/session", "/api/data", "/api/leaderboard", "/api/history", "/api/export", "/api/import/result",
   ]) {
     const response = await netlifyApi(request(path), { ip: "192.0.2.1" });
     assert.equal(response.status, 401, path);
     assert.equal((await response.json()).error, "UNAUTHORIZED", path);
   }
-  for (const path of ["/api/command", "/api/auth/logout"]) {
+  for (const path of ["/api/command", "/api/auth/logout", "/api/import/preview", "/api/import/prepare", "/api/import/commit"]) {
     const response = await netlifyApi(request(path, { method: "POST" }), { ip: "192.0.2.1" });
     assert.equal(response.status, 401, path);
   }

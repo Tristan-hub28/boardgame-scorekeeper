@@ -27,4 +27,6 @@ pnpm build
 
 V0.3 每项功能使用独立开发分支；完成相关测试、全部回归测试和本地提交后，报告修改与风险。推送、合并 `main`、生产 migration 和发布均须用户明确确认。确认后按兼容顺序执行必要的新 migration，再合并并推送 `main`，由 Netlify 自动部署；不得修改已执行的历史 migration。部署后验证现有房间、积分、历史战绩与登录。部署设置见 [Netlify 文档](docs/web-v0.2-netlify.md)，当前普通保皇规则变更及回退方案见 [V0.3 规则说明](docs/web-v0.3-baohuang.md)。
 
+未发布的第二项功能及其格式兼容、资源限制和恢复边界见 [V0.3 备份导入说明](docs/web-v0.3-backup-import.md)。导入专项测试为 `pnpm test:import` 和 `pnpm test:browser:import`；完整回归还需运行 `pnpm test`、`pnpm test:browser` 和 `pnpm build`。
+
 版本变化见 [更新日志](CHANGELOG.md)。V0.1 的本地启动、玩法与界面说明保留在 [历史文档](docs/web-v0.1.md)。
