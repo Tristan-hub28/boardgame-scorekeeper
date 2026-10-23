@@ -17,9 +17,10 @@ import { SchemeEditor } from "./components/SchemeEditor";
 import { RoundEditor } from "./components/RoundEditor";
 import { RankingsPage } from "./components/RankingsPage";
 import { DataManagement } from "./components/DataManagement";
+import { pendingRoomDelete, RoomDeleteDialog, RoomRename } from "./components/RoomManagement";
 
 type Page =
-  | { kind: "home" | "players" | "history" | "rankings" | "settings" }
+  | { kind: "home" | "players" | "history" | "rankings" | "settings" | "archived" }
   | { kind: "room" | "profile"; id: string };
 type Dialog =
   | { kind: "create" | "scheme" }
@@ -58,6 +59,7 @@ export default function App() {
   const [allPlayers, setAllPlayers] = useState(false);
   const [showHistory, setShowHistory] = useState(false);
   const [importLocked, setImportLocked] = useState(false);
+  const [deletingRoom,setDeletingRoom] = useState<string | undefined>(() => pendingRoomDelete()?.roomId);
   const close = useCallback(() => { if (!busyRef.current) setDialog(null); }, []);
   useEffect(() => {
     let cancelled = false;
@@ -184,7 +186,9 @@ export default function App() {
     db.players.find((p) => p.id === id)?.name ?? "未知玩家";
   const roomRounds = (id: string) => db.rounds.filter((r) => r.roomId === id);
   const validRounds = db.rounds.filter((r) => !r.revokedAt);
-  const openRooms = db.rooms.filter((r) => r.status !== "ended");
+  const visibleRooms = db.rooms.filter(r => !r.archivedAt);
+  const archivedRooms = db.rooms.filter(r => r.archivedAt);
+  const openRooms = visibleRooms.filter((r) => r.status !== "ended");
   const room =
     page.kind === "room" ? db.rooms.find((r) => r.id === page.id) : undefined;
   const profile =
@@ -285,7 +289,7 @@ export default function App() {
       >
         <div className="section-title">
           <span className="game-symbol">♠</span>
-          <span className={`status ${r.status}`}>{statusNames[r.status]}</span>
+          <span className={`status ${r.status}`}>{r.archivedAt ? "已归档 · " : ""}{statusNames[r.status]}</span>
         </div>
         <h3>{r.name}</h3>
         <p>
@@ -611,6 +615,7 @@ export default function App() {
             <section>
               <div className="section-title spacious">
                 <h2>最近房间</h2>
+                <button className="text-button" onClick={() => go({ kind:"archived" })}>归档房间（{archivedRooms.length}）</button>
                 <button
                   className="text-button"
                   onClick={() => go({ kind: "history" })}
@@ -618,9 +623,9 @@ export default function App() {
                   查看全部历史 →
                 </button>
               </div>
-              {db.rooms.length ? (
+              {visibleRooms.length ? (
                 <div className="recent-list">
-                  {[...db.rooms]
+                  {[...visibleRooms]
                     .reverse()
                     .slice(0, 5)
                     .map((r) => (
@@ -642,7 +647,7 @@ export default function App() {
                 </div>
               ) : (
                 <div className="quiet-empty">
-                  还没有历史房间。下一场好局，从今天开始。
+                  常用列表暂无房间。可以创建新房间，或查看归档房间。
                 </div>
               )}
             </section>
@@ -758,13 +763,19 @@ export default function App() {
             </div>
             {db.rooms.length > 0 && (
               <div className="room-grid history-rooms">
-                {[...db.rooms].reverse().map(roomCard)}
+                {[...visibleRooms].reverse().map(roomCard)}
               </div>
             )}
             <h2 className="spacious">全部对局</h2>
+            <button onClick={() => go({ kind:"archived" })}>查看归档房间（{archivedRooms.length}）</button>
             {history(db.rounds)}
           </>
         )}
+        {page.kind === "archived" && <>
+          <div className="page-heading"><div><h1>归档房间</h1><p>全部数据与个人战绩保留，可随时取消归档。</p></div><button onClick={() => go({ kind:"home" })}>返回常用房间</button></div>
+          {archivedRooms.length ? <div className="room-grid">{[...archivedRooms].reverse().map(roomCard)}</div> : <Empty title="暂无归档房间">已结束的房间可以归档到这里。</Empty>}
+        </>}
+        {page.kind === "room" && !room && <Empty title="房间不存在或已永久删除">请返回概览读取最新房间列表。</Empty>}
         {room && (
           <>
             <button
@@ -808,6 +819,14 @@ export default function App() {
                 </div>
               </div>
             )}
+            {room.archivedAt && <p className="notice">此房间已归档，所有战绩仍计入个人统计。</p>}
+            {room.status === "ended" && <section className="panel ended-room-management"><h2>已结束房间管理</h2>
+              <RoomRename key={`${room.id}:${room.name}`} room={room} onSave={async name => (await act("room.rename",{ roomId:room.id,name },"房间名称已保存")).ok} />
+              <div className="room-management-actions">
+                <button disabled={busy || refreshing || stale || hasPending} onClick={() => void act("room.archive",{ roomId:room.id,archived:!room.archivedAt },room.archivedAt ? "已取消归档" : "房间已归档")}>{room.archivedAt ? "取消归档" : "归档房间"}</button>
+                <button className="danger" disabled={busy || refreshing || stale || hasPending} onClick={() => setDeletingRoom(room.id)}>永久删除房间</button>
+              </div>
+            </section>}
             {room.status === "paused" && (
               <div className="notice warning">
                 房间已暂停。恢复后可以继续记录新对局。
@@ -994,6 +1013,8 @@ export default function App() {
         </footer>
       </main>
       {modal}
+      {deletingRoom && <RoomDeleteDialog api={api} roomId={deletingRoom} onClose={() => setDeletingRoom(undefined)} onLock={setImportLocked} onSessionExpired={expired}
+        onDeleted={async () => { const ok = await refresh(); setPage({ kind:"home" }); return ok; }} />}
     </div>
   );
 }

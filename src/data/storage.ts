@@ -3,6 +3,7 @@ import { validateDatabase } from "./validation";
 import { parseBackup } from "./backup";
 import type { ImportChoices, ImportPreview } from "../domain/import-plan";
 import type { CommitImportRequest, ImportReport, PreparedImport } from "../../server/import-service";
+import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../../server/room-management";
 
 export class CloudError extends Error {
   constructor(
@@ -84,6 +85,16 @@ export class CloudStore {
     try { parseBackup(db, false); }
     catch { throw new CloudError(500, "BAD_DATA", "导出数据校验失败，请稍后重试。"); }
     return JSON.stringify(db);
+  }
+
+  async previewRoomDelete(roomId: string): Promise<DeleteRoomPreview> {
+    return this.request("/api/rooms/delete/preview",{ method:"POST",headers:this.writeHeaders(),body:JSON.stringify({ roomId }) });
+  }
+  async deleteRoom(input: DeleteRoomInput): Promise<DeleteRoomReport> {
+    return this.request("/api/rooms/delete/commit",{ method:"POST",headers:this.writeHeaders(),body:JSON.stringify(input) });
+  }
+  async roomDeleteResult(requestId: string): Promise<{ report: DeleteRoomReport | null }> {
+    return this.request(`/api/rooms/delete/result?requestId=${encodeURIComponent(requestId)}`);
   }
 
   async previewImport(backup: unknown, choices: ImportChoices, expectedRevision: number): Promise<ImportPreview> {

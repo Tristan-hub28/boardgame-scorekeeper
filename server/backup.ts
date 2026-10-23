@@ -18,6 +18,6 @@ export async function loadBackup(client: DbClient): Promise<Backup> {
       rowVersion: Number(r.row_version), playerVersion: versions[0],
       previousVersions: history.rows.filter(h => h.round_id === r.id).map(h => Number(h.previous_version)) };
   }
-  return parseBackup({ format: BACKUP_FORMAT, formatVersion: 1, exportedAt: new Date().toISOString(),
+  return parseBackup({ format: BACKUP_FORMAT, formatVersion: 2, exportedAt: new Date().toISOString(),
     sourceInstanceId: state.rows[0].instance_id, data, references }, false);
 }

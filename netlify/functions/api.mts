@@ -3,6 +3,7 @@ import {
   handleLogin, handleLogout, handleSession, handleError,
 } from "../../server/http";
 import { importHandler } from "../../server/import-http";
+import { roomDeleteHandler } from "../../server/room-http";
 
 // Netlify supplies this field from its request context, not from client headers.
 interface NetlifyContext { ip?: string; }
@@ -21,6 +22,9 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/import/prepare": importHandler("prepare"),
   "/api/import/commit": importHandler("commit"),
   "/api/import/result": importHandler("result"),
+  "/api/rooms/delete/preview": roomDeleteHandler("preview"),
+  "/api/rooms/delete/commit": roomDeleteHandler("commit"),
+  "/api/rooms/delete/result": roomDeleteHandler("result"),
 };
 
 export default async function handler(request: Request, context: NetlifyContext): Promise<Response> {

@@ -97,6 +97,15 @@ the original player lineup, scheme, mode, rule version, and date.
 
 ## Validation
 
+Unreleased V0.3 adds ended-room commands `room.rename` (`roomId`, `name`)
+and `room.archive` (`roomId`, `archived` boolean). It also adds
+`POST /api/rooms/delete/preview`, `POST /api/rooms/delete/commit`, and
+`GET /api/rooms/delete/result?requestId=UUID`. These use the existing beta
+session (no separate admin password). POST requires Origin and CSRF;
+deletion requires an ended room, signed preview, exact typed room name,
+current revision and idempotency ID. See [room management documentation](web-v0.3-room-management.md)
+for transaction, audit redaction, backup format 2 and rollback details.
+
 The unreleased V0.3 import API adds authenticated `POST /api/import/preview`,
 `POST /api/import/prepare`, `POST /api/import/commit`, and
 `GET /api/import/result?requestId=UUID`. POST requests require Origin and CSRF.

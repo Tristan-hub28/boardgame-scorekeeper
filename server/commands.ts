@@ -102,6 +102,21 @@ export function applyCommand(db: Database, command: Command): { entityId?: strin
       entityId = uuid(p.roomId, "房间 ID");
       replacePlayers(db, entityId, ids(p.playerIds, "上场名单"));
       break;
+    case "room.rename": {
+      const room = getRoom(db, uuid(p.roomId, "房间 ID"));
+      if (room.status !== "ended") throw new ApiError(400,"请通过房间设置修改未结束房间");
+      room.name = trimmed(p.name,"房间名称",100); entityId = room.id;
+      break;
+    }
+    case "room.archive": {
+      const room = getRoom(db, uuid(p.roomId, "房间 ID"));
+      if (room.status !== "ended") throw new ApiError(400,"只有已结束房间可以归档或取消归档");
+      if (typeof p.archived !== "boolean") throw new ApiError(400,"归档状态无效");
+      if (p.archived) room.archivedAt ??= new Date().toISOString();
+      else delete room.archivedAt;
+      entityId = room.id;
+      break;
+    }
     case "room.update": {
       entityId = uuid(p.roomId, "房间 ID");
       const room = getRoom(db, entityId);

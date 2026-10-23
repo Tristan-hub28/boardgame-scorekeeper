@@ -85,6 +85,7 @@ export async function loadDatabase(client: DbClient): Promise<Database> {
       id: r.id, name: r.name, gameType: r.game_type, status: r.status,
       createdAt: iso(r.created_at),
       ...(r.ended_at ? { endedAt: iso(r.ended_at) } : {}),
+      ...(r.archived_at ? { archivedAt: iso(r.archived_at) } : {}),
       currentPlayerIds: orderedIds(currentMembers),
       memberships: memberRows.map((m) => ({ at: iso(m.changed_at), playerIds: orderedIds(m) })),
       scheme: schemeFor(currentConfig.scheme_id, currentConfig.scheme_version),
@@ -180,10 +181,10 @@ export async function saveChanges(client: DbClient, before: Database, after: Dat
       const current = (await client.query("select current_membership_version,current_config_version from public.rooms where id=$1",[r.id])).rows[0];
       await client.query(
         `update public.rooms set name=$2, status=$3, ended_at=$4,
-         current_membership_version=$5, current_config_version=$6 where id=$1`,
+         current_membership_version=$5, current_config_version=$6, archived_at=$7 where id=$1`,
         [r.id, r.name, r.status, r.endedAt ?? null,
           r.memberships.length > old.memberships.length ? r.memberships.length : current.current_membership_version,
-          r.configHistory.length > old.configHistory.length ? r.configHistory.length : current.current_config_version],
+          r.configHistory.length > old.configHistory.length ? r.configHistory.length : current.current_config_version, r.archivedAt ?? null],
       );
     }
   }

@@ -43,6 +43,7 @@ export interface Room {
   status: "active" | "paused" | "ended";
   createdAt: string;
   endedAt?: string;
+  archivedAt?: string;
   currentPlayerIds: string[];
   memberships: Membership[];
   scheme: Scheme;

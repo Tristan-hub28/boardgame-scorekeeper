@@ -42,6 +42,7 @@ export function validateDatabase(db: Database): void {
         date(r.createdAt),
     );
     check(r.status !== "ended" || date(r.endedAt));
+    check(r.archivedAt === undefined || (r.status === "ended" && date(r.archivedAt) && r.archivedAt >= r.endedAt!));
     members(r.currentPlayerIds);
     validateScheme(r.scheme);
     check(["standard", "combined"].includes(r.mode));

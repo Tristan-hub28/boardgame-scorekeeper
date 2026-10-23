@@ -29,4 +29,6 @@ V0.3 每项功能使用独立开发分支；完成相关测试、全部回归测
 
 未发布的第二项功能及其格式兼容、资源限制和恢复边界见 [V0.3 备份导入说明](docs/web-v0.3-backup-import.md)。导入专项测试为 `pnpm test:import` 和 `pnpm test:browser:import`；完整回归还需运行 `pnpm test`、`pnpm test:browser` 和 `pnpm build`。
 
+第三项已结束房间改名、归档、永久删除及安全边界见 [V0.3 房间管理说明](docs/web-v0.3-room-management.md)。专项测试为 `pnpm test:rooms` 和 `pnpm test:browser:rooms`。永久删除没有回收站，代码回退不能恢复已删除数据。
+
 版本变化见 [更新日志](CHANGELOG.md)。V0.1 的本地启动、玩法与界面说明保留在 [历史文档](docs/web-v0.1.md)。

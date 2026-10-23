@@ -137,6 +137,13 @@ function assemble(entries: Map<string,ImportEntry>, cloud: Backup): Backup {
 
 export function buildImportPlan(cloud: Backup, source: Backup, choices: ImportChoices = {}, at = new Date().toISOString()): ImportPlan {
   const current = flattenBackup(cloud), incoming = flattenBackup(source), entries = new Map(current);
+  // Old files carry no archive intent. Preserve the cloud flag even on a chosen rename restore.
+  if (source.formatVersion < 2) for (const entry of incoming.values()) {
+    if (entry.kind === "room") {
+      const old = current.get(entry.key)?.value as RoomHead | undefined;
+      if (old?.archivedAt) (entry.value as RoomHead).archivedAt = old.archivedAt;
+    }
+  }
   object(choices, "导入选择", [...incoming.keys()]);
   for (const [key,value] of Object.entries(choices)) checkBackup(typeof value === "string" && ["keep","replace","skip","add"].includes(value),key,"无效处理选项");
   const items: ImportItem[] = [], blockers: string[] = [], changedKeys: string[] = [];

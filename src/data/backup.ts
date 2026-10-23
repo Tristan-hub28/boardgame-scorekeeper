@@ -15,7 +15,7 @@ export interface BackupReferences {
 }
 export interface Backup {
   format: typeof BACKUP_FORMAT;
-  formatVersion: 1;
+  formatVersion: 1 | 2;
   exportedAt: string;
   sourceInstanceId: string | null;
   data: Database;
@@ -122,7 +122,7 @@ export function parseBackup(value: unknown, enforceImportLimits = true): Backup 
   const legacy = !Object.hasOwn(copy as object, "format");
   const envelope = legacy ? null : object(copy, "备份", ["format", "formatVersion", "exportedAt", "sourceInstanceId", "data", "references"]);
   if (envelope) {
-    checkBackup(envelope.format === BACKUP_FORMAT && envelope.formatVersion === 1, "备份", "不支持的系统标识或备份格式版本");
+    checkBackup(envelope.format === BACKUP_FORMAT && [1,2].includes(envelope.formatVersion as number), "备份", "不支持的系统标识或备份格式版本");
     date(envelope.exportedAt, "备份.exportedAt");
     if (envelope.sourceInstanceId !== null) uuid(envelope.sourceInstanceId, "备份.sourceInstanceId");
   }
@@ -148,12 +148,16 @@ export function parseBackup(value: unknown, enforceImportLimits = true): Backup 
   let events = 0;
   for (const [i, room] of db.rooms.entries()) {
     const p = `rooms[${i}]`;
-    object(room, p, ["id", "name", "gameType", "status", "createdAt", "endedAt", "currentPlayerIds", "memberships", "scheme", "mode", "configHistory"]);
+    object(room, p, ["id", "name", "gameType", "status", "createdAt", "endedAt", "currentPlayerIds", "memberships", "scheme", "mode", "configHistory", ...(envelope?.formatVersion === 2 ? ["archivedAt"] : [])]);
     uuid(room.id, `${p}.id`); text(room.name, `${p}.name`, 100);
     checkBackup(room.name === room.name.trim() && room.gameType === "baohuang" && ["active", "paused", "ended"].includes(room.status), p, "名称、游戏类型或房间状态无效");
     room.createdAt = date(room.createdAt, `${p}.createdAt`);
     if (room.endedAt !== undefined) room.endedAt = date(room.endedAt, `${p}.endedAt`);
     checkBackup((room.status === "ended") === (room.endedAt !== undefined) && (!room.endedAt || room.endedAt >= room.createdAt), p, "结束状态与时间不一致");
+    if (room.archivedAt !== undefined) {
+      room.archivedAt = date(room.archivedAt, `${p}.archivedAt`);
+      checkBackup(room.status === "ended" && room.archivedAt >= room.endedAt!,p,"只有已结束房间可以归档，归档时间不能早于结束时间");
+    }
     lineup(room.currentPlayerIds, `${p}.currentPlayerIds`); checkPlayers(room.currentPlayerIds, p);
     scheme(room.scheme, `${p}.scheme`); checkScheme(room.scheme, p);
     checkBackup(["standard", "combined"].includes(room.mode), p, "计分模式无效");
@@ -194,7 +198,7 @@ export function parseBackup(value: unknown, enforceImportLimits = true): Backup 
   const references = envelope ? validateReferences(envelope.references, db) : inferReferences(db);
   db.players.sort((a,b) => a.id.localeCompare(b.id)); db.rooms.sort((a,b) => a.id.localeCompare(b.id));
   db.rounds.sort((a,b) => a.id.localeCompare(b.id)); db.schemes.sort((a,b) => a.id.localeCompare(b.id) || a.version-b.version);
-  return { format: BACKUP_FORMAT, formatVersion: 1,
+  return { format: BACKUP_FORMAT, formatVersion: envelope?.formatVersion === 2 ? 2 : 1,
     exportedAt: envelope ? date(envelope.exportedAt, "exportedAt") : "1970-01-01T00:00:00.000Z",
     sourceInstanceId: envelope ? envelope.sourceInstanceId as string | null : null, data: db, references };
 }

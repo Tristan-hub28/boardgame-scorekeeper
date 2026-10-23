@@ -7,7 +7,7 @@ import type { RoundData } from "../src/domain/types";
 const tables = {
   players: "id uuid,name text,active boolean,created_at timestamptz",
   scheme_versions: "scheme_id uuid,version integer,name text,game_type text,scheme_snapshot jsonb,created_at timestamptz",
-  rooms: "id uuid,name text,game_type text,status text,created_at timestamptz,ended_at timestamptz,current_membership_version integer,current_config_version integer",
+  rooms: "id uuid,name text,game_type text,status text,created_at timestamptz,ended_at timestamptz,archived_at timestamptz,current_membership_version integer,current_config_version integer",
   room_membership_versions: "room_id uuid,version integer,changed_at timestamptz,player_1_id uuid,player_2_id uuid,player_3_id uuid,player_4_id uuid,player_5_id uuid",
   room_config_versions: "room_id uuid,version integer,changed_at timestamptz,scheme_id uuid,scheme_version integer,mode text",
   rounds: "id uuid,room_id uuid,number integer,game_type text,membership_version integer,config_version integer,rule_version integer,scheme_id uuid,scheme_version integer,scheme_snapshot jsonb,mode text,emperor_id uuid,guard_id uuid,outcome text,adjustment_reason text,created_at timestamptz,updated_at timestamptz,row_version bigint",
@@ -49,7 +49,7 @@ export async function writeImport(client: DbClient, before: Backup, after: Backu
   await insertRows(client,"scheme_versions",after.data.schemes.filter(s => !oldSchemes.has(`${s.id}:${s.version}`))
     .map(s => ({ scheme_id:s.id,version:s.version,name:s.name,game_type:s.gameType,scheme_snapshot:s,created_at:s.createdAt })));
   const oldRooms = new Map(before.data.rooms.map(r => [r.id,r]));
-  const roomRows = after.data.rooms.map(r => ({ id:r.id,name:r.name,game_type:r.gameType,status:r.status,created_at:r.createdAt,ended_at:r.endedAt ?? null,
+  const roomRows = after.data.rooms.map(r => ({ id:r.id,name:r.name,game_type:r.gameType,status:r.status,created_at:r.createdAt,ended_at:r.endedAt ?? null,archived_at:r.archivedAt ?? null,
     current_membership_version:after.references.rooms[r.id].membershipVersion,current_config_version:after.references.rooms[r.id].configVersion }));
   await insertRows(client,"rooms",roomRows.filter(r => !oldRooms.has(r.id)));
   const members: object[] = [], configs: object[] = [];
@@ -62,9 +62,9 @@ export async function writeImport(client: DbClient, before: Backup, after: Backu
   }
   await insertRows(client,"room_membership_versions",members); await insertRows(client,"room_config_versions",configs);
   const changedRooms = roomRows.filter(row => oldRooms.has(row.id) && (!same(oldRooms.get(row.id),after.data.rooms.find(r => r.id === row.id)) || !same(before.references.rooms[row.id],after.references.rooms[row.id])));
-  if (changedRooms.length) await client.query(`update public.rooms r set name=x.name,status=x.status,ended_at=x.ended_at,
+  if (changedRooms.length) await client.query(`update public.rooms r set name=x.name,status=x.status,ended_at=x.ended_at,archived_at=x.archived_at,
     current_membership_version=x.current_membership_version,current_config_version=x.current_config_version
-    from jsonb_to_recordset($1::jsonb) as x(id uuid,name text,status text,ended_at timestamptz,current_membership_version integer,current_config_version integer) where r.id=x.id`,[JSON.stringify(changedRooms)]);
+    from jsonb_to_recordset($1::jsonb) as x(id uuid,name text,status text,ended_at timestamptz,archived_at timestamptz,current_membership_version integer,current_config_version integer) where r.id=x.id`,[JSON.stringify(changedRooms)]);
   await flush(client);
 
   const oldRounds = new Map(before.data.rounds.map(r => [r.id,r]));

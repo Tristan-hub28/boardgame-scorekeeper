@@ -13,6 +13,8 @@
     "test:browser": "node --import tsx scripts/browser-cloud-smoke.mjs",
     "test:import": "tsx --test tests/import.test.ts",
     "test:browser:import": "node --import tsx scripts/browser-import.mjs",
+    "test:rooms": "tsx --test tests/room-management.test.ts",
+    "test:browser:rooms": "node --import tsx scripts/browser-rooms.mjs",
     "auth:setup": "tsx scripts/create-access-hash.ts",
     "auth:local": "tsx scripts/configure-local-auth.ts",
     "db:password": "tsx scripts/set-database-password.ts",

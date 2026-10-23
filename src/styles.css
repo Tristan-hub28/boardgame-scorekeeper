@@ -1740,6 +1740,13 @@ main {
 .import-confirm { margin-top: 20px; }
 .data-management .notice, .data-management .error, .import-filename, .import-report { overflow-wrap: anywhere; }
 .import-report ul { max-height: 320px; overflow-y: auto; }
+.ended-room-management { margin-bottom: 20px; }
+.room-rename { display: flex; align-items: flex-end; flex-wrap: wrap; gap: 12px; margin: 16px 0; }
+.room-rename label { flex: 1 1 200px; }
+.room-management-actions { display: flex; flex-wrap: wrap; gap: 12px; }
+.room-delete { overflow-wrap: anywhere; }
+.room-delete label, .room-delete details { margin: 20px 0; }
+.room-delete ul { max-height: 240px; overflow-y: auto; }
 @media (max-width: 600px) {
   .data-panel { padding: 16px; }
   .import-diff-row { grid-template-columns: 1fr; }

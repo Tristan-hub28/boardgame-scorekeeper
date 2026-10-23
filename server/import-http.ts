@@ -6,9 +6,9 @@ import { commitImport, importResult, prepareImport, previewImport } from "./impo
 import { BACKUP_LIMITS, BackupError } from "../src/data/backup";
 
 export const IMPORT_REQUEST_LIMIT = BACKUP_LIMITS.bytes + 512*1024;
-export async function readImportRequest(request: Request): Promise<unknown> {
+export async function readImportRequest(request: Request, limit = IMPORT_REQUEST_LIMIT): Promise<unknown> {
   if (!request.headers.get("content-type")?.toLowerCase().startsWith("application/json")) throw new ApiError(415,"需要 JSON 请求","UNSUPPORTED_MEDIA_TYPE");
-  if (Number(request.headers.get("content-length")) > IMPORT_REQUEST_LIMIT) throw new ApiError(413,"导入请求过大","PAYLOAD_TOO_LARGE");
+  if (Number(request.headers.get("content-length")) > limit) throw new ApiError(413,"请求过大","PAYLOAD_TOO_LARGE");
   const reader = request.body?.getReader();
   if (!reader) throw new ApiError(400,"缺少导入内容");
   const chunks: Uint8Array[] = []; let size = 0;
@@ -16,7 +16,7 @@ export async function readImportRequest(request: Request): Promise<unknown> {
     while (true) {
       const { value, done } = await reader.read(); if (done) break;
       size += value.length;
-      if (size > IMPORT_REQUEST_LIMIT) { await reader.cancel(); throw new ApiError(413,"导入请求过大","PAYLOAD_TOO_LARGE"); }
+      if (size > limit) { await reader.cancel(); throw new ApiError(413,"请求过大","PAYLOAD_TOO_LARGE"); }
       chunks.push(value);
     }
   } finally { reader.releaseLock(); }

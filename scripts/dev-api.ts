@@ -4,6 +4,7 @@ import {
   handleLogin, handleLogout, handleSession,
 } from "../server/http";
 import { importHandler, IMPORT_REQUEST_LIMIT } from "../server/import-http";
+import { roomDeleteHandler } from "../server/room-http";
 
 const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/auth/login": handleLogin,
@@ -18,6 +19,9 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/import/prepare": importHandler("prepare"),
   "/api/import/commit": importHandler("commit"),
   "/api/import/result": importHandler("result"),
+  "/api/rooms/delete/preview": roomDeleteHandler("preview"),
+  "/api/rooms/delete/commit": roomDeleteHandler("commit"),
+  "/api/rooms/delete/result": roomDeleteHandler("result"),
 };
 
 const server = createServer(async (incoming, outgoing) => {
