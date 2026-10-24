@@ -12,7 +12,9 @@ export function pendingRoomDelete(): DeleteRoomInput | undefined {
     if (!raw || raw.length > 16000) return;
     const v = JSON.parse(raw);
     if (isUuid(v?.roomId) && isUuid(v?.requestId) && typeof v.token === "string" && v.token.length <= 4096 &&
-      typeof v.confirmedName === "string" && v.confirmedName.length <= 100 && Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0) return v;
+      typeof v.confirmedName === "string" && v.confirmedName.length <= 100 &&
+      (v.confirmationCode === undefined || v.confirmationCode === "6") &&
+      Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0) return v;
   } catch { /* No valid pending operation. */ }
 }
 function clearPending() { try { sessionStorage.removeItem(pendingKey); } catch { /* Result can still be queried by ID. */ } }
@@ -29,7 +31,7 @@ export function RoomDeleteDialog({ api,roomId,onClose,onDeleted,onSessionExpired
   api: CloudStore; roomId: string; onClose: () => void; onDeleted: () => Promise<boolean>;
   onSessionExpired: () => void; onLock: (value: boolean) => void;
 }) {
-  const [preview,setPreview] = useState<DeleteRoomPreview>(), [name,setName] = useState("");
+  const [preview,setPreview] = useState<DeleteRoomPreview>(), [code,setCode] = useState("");
   const [pending,setPending] = useState(pendingRoomDelete), [report,setReport] = useState<DeleteRoomReport>();
   const [busy,setBusy] = useState(false), [error,setError] = useState("");
   const busyRef = useRef(false), pendingRef = useRef(pending);
@@ -49,7 +51,7 @@ export function RoomDeleteDialog({ api,roomId,onClose,onDeleted,onSessionExpired
     try { await work(); } catch (e) { fail(e); } finally { busyRef.current = false; setBusy(false); }
   }
   async function refresh() {
-    setPreview(undefined); setName("");
+    setPreview(undefined); setCode("");
     await run(async () => setPreview(await api.previewRoomDelete(roomId)));
   }
   useEffect(() => {
@@ -74,7 +76,7 @@ export function RoomDeleteDialog({ api,roomId,onClose,onDeleted,onSessionExpired
       try { await finish(await api.deleteRoom(input)); }
       catch (e) {
         if (e instanceof CloudError && e.status >= 400 && e.status < 500) {
-          clearPending(); setPending(undefined); setPreview(undefined); setName("");
+          clearPending(); setPending(undefined); setPreview(undefined); setCode("");
         }
         throw e;
       }
@@ -97,8 +99,8 @@ export function RoomDeleteDialog({ api,roomId,onClose,onDeleted,onSessionExpired
           <p>涉及 {preview.players} 位参赛玩家、{preview.counts.participants} 条个人积分记录、{preview.counts.memberships} 个成员版本、{preview.counts.configs} 个配置版本和 {preview.counts.revisions} 条历史修订。</p>
           <div className="notice warning">此操作永久删除房间、全部对局及关联历史。没有回收站或恢复按钮。玩家档案、其他房间和共享积分模板保留。</div>
           <details><summary>查看个人总战绩变化</summary><ul>{preview.pointChanges.map(p => <li key={p.playerId}>{p.name}：{p.before} → {p.after} 分；{p.playedBefore} → {p.playedAfter} 局</li>)}</ul></details>
-          <label>输入完整房间名称确认<input autoComplete="off" maxLength={100} value={name} disabled={busy} onChange={e => setName(e.target.value)} /></label>
-          <button className="danger" disabled={busy || name !== preview.name} onClick={() => void submit({ roomId,confirmedName:name,expectedRevision:preview.revision,token:preview.token,requestId:crypto.randomUUID() })}>确认永久删除</button>
+          <label>输入数字 6 确认<input autoComplete="off" inputMode="numeric" pattern="[0-9]*" maxLength={1} value={code} disabled={busy} onChange={e => setCode(e.target.value)} /></label>
+          <button className="danger" disabled={busy || code !== "6"} onClick={() => void submit({ roomId,confirmedName:preview.name,confirmationCode:code,expectedRevision:preview.revision,token:preview.token,requestId:crypto.randomUUID() })}>确认永久删除</button>
         </>}
         <footer className="form-footer"><button disabled={busy} onClick={onClose}>取消</button><button disabled={busy} onClick={() => void refresh()}>重新读取删除影响</button></footer>
       </>}

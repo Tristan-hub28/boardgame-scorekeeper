@@ -5,7 +5,7 @@ import { loadDatabase, type DbClient } from "./database";
 import { canonical, isUuid, object } from "../src/data/backup";
 import { statistics } from "../src/domain/store";
 
-export interface DeleteRoomInput { roomId: string; confirmedName: string; expectedRevision: number; requestId: string; token: string; }
+export interface DeleteRoomInput { roomId: string; confirmedName: string; confirmationCode?: string; expectedRevision: number; requestId: string; token: string; }
 export interface DeleteRoomReport { requestId: string; roomId: string; revision: number; replayed?: boolean;
   counts: { rounds: number; revoked: number; memberships: number; configs: number; revisions: number; participants: number }; }
 export interface DeleteRoomPreview {
@@ -49,10 +49,12 @@ export async function roomDeleteResult(client: DbClient, requestId: string, sess
   return rows.rows[0]?.result_data ?? null;
 }
 export async function deleteRoom(client: DbClient, raw: unknown, session: Session): Promise<DeleteRoomReport> {
-  const input = object(raw,"删除请求",["roomId","confirmedName","expectedRevision","requestId","token"]) as unknown as DeleteRoomInput;
+  const input = object(raw,"删除请求",["roomId","confirmedName","confirmationCode","expectedRevision","requestId","token"]) as unknown as DeleteRoomInput;
   if (!isUuid(input.roomId) || !isUuid(input.requestId) || !Number.isSafeInteger(input.expectedRevision) || input.expectedRevision < 0 ||
     typeof input.confirmedName !== "string" || input.confirmedName.length > 100 || typeof input.token !== "string" || input.token.length > 4096)
     throw new ApiError(400,"删除请求无效");
+  if (input.confirmationCode !== undefined && input.confirmationCode !== "6")
+    throw new ApiError(400,"请输入数字 6 确认永久删除");
   const confirmation = verify(input.token,session), requestHash = hash(canonical(input));
   await client.query("set local lock_timeout = '3s'");
   await client.query("set local statement_timeout = '15s'");
@@ -62,6 +64,9 @@ export async function deleteRoom(client: DbClient, raw: unknown, session: Sessio
     if (prior.rows[0].request_hash !== requestHash || prior.rows[0].session_hash !== hash(session.token)) throw new ApiError(409,"请求 ID 已用于其他操作","REQUEST_ID_REUSED");
     return { ...prior.rows[0].result_data,replayed: true };
   }
+  // Old pending requests may replay a committed result, but no new deletion
+  // may execute without the current confirmation code.
+  if (input.confirmationCode !== "6") throw new ApiError(400,"请输入数字 6 确认永久删除");
   if (Date.parse(confirmation.expiresAt) <= Date.now()) throw new ApiError(409,"删除预览已过期，请重新确认","STALE_VERSION");
   if (Number(state.rows[0].revision) !== input.expectedRevision) throw new ApiError(409,"云端数据已改变，请重新预览并确认删除","STALE_VERSION");
   if (confirmation.roomId !== input.roomId || confirmation.revision !== input.expectedRevision || confirmation.name !== input.confirmedName)

@@ -70,18 +70,23 @@ try {
   await page.getByRole("button",{name:"归档房间（1）",exact:true}).click();await page.locator(".room-card").filter({hasText:"结束后改名"}).click();
   await button("取消归档").click();await button("归档房间").waitFor();
   await home();await recent("结束后改名").click();
-  await button("永久删除房间").click();await page.getByLabel("输入完整房间名称确认").waitFor();
+  await button("永久删除房间").click();await page.getByLabel("输入数字 6 确认").waitFor();
   assert.equal(await button("确认永久删除").isDisabled(),true);
-  await page.getByLabel("输入完整房间名称确认").fill("错误名称");assert.equal(await button("确认永久删除").isDisabled(),true);
+  const codeInput=page.getByLabel("输入数字 6 确认");
+  await codeInput.focus();await page.keyboard.type("6");
+  assert.equal(await codeInput.inputValue(),"6");
+  assert.equal(await codeInput.evaluate(el=>document.activeElement===el),true,"typing must keep focus in confirmation input");
+  assert.equal(await page.getByRole("dialog").count(),1,"typing must not close the dialog");
+  await codeInput.fill("5");assert.equal(await button("确认永久删除").isDisabled(),true);
   await button("取消").click();assert.equal((await tx(()=>loadDatabase(client))).rooms.length,2);
-  await button("永久删除房间").click();await page.getByLabel("输入完整房间名称确认").fill("结束后改名");
+  await button("永久删除房间").click();await page.getByLabel("输入数字 6 确认").fill("6");
   concurrent=true;await button("确认永久删除").click();await page.getByRole("alert").filter({hasText:/云端数据已改变/}).waitFor();
   assert.equal((await tx(()=>loadDatabase(client))).rooms.length,2);
-  await button("重新读取删除影响").click();await page.getByLabel("输入完整房间名称确认").waitFor();
-  assert.equal(await page.getByLabel("输入完整房间名称确认").inputValue(),"");
+  await button("重新读取删除影响").click();await page.getByLabel("输入数字 6 确认").waitFor();
+  assert.equal(await page.getByLabel("输入数字 6 确认").inputValue(),"");
   await page.setViewportSize({width:390,height:844});
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"mobile view must fit");
-  await page.getByLabel("输入完整房间名称确认").fill("另一设备修改后的房间");loseResponse=true;await button("确认永久删除").click();
+  await page.getByLabel("输入数字 6 确认").fill("6");loseResponse=true;await button("确认永久删除").click();
   await page.getByRole("alert").filter({hasText:/网络/}).waitFor();
   await page.reload();await button("查询删除结果").waitFor();await button("查询删除结果").click();
   await page.getByRole("heading",{name:"房间已永久删除",exact:true}).waitFor();await button("返回房间列表").click();
@@ -89,5 +94,5 @@ try {
   const after=await tx(()=>loadDatabase(client));assert.equal(after.rooms.length,1);assert.equal(after.rooms[0].id,other.id);assert.equal(after.rounds.length,0);assert.equal(after.players.length,5);assert.equal(after.schemes.length,1);
   assert.equal((await client.query("select count(*)::int n from public.room_deletions")).rows[0].n,1);
   assert.deepEqual(errors,[]);
-  console.log("PASS: ended-room rename, archive/unarchive, active-room restrictions, typed-name confirmation, cancel, concurrent rename, lost response + reload recovery, other room/player/template preservation and mobile layout.");
+  console.log("PASS: ended-room rename, archive/unarchive, active-room restrictions, single-key 6 confirmation with stable focus, cancel, concurrent rename, lost response + reload recovery, other room/player/template preservation and mobile layout.");
 }finally{if(browser)await browser.close();await chain;await engine.close();await vite.close();}

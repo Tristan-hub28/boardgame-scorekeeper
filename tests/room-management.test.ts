@@ -50,7 +50,7 @@ async function seed(client: DbClient) {
 }
 async function ready(client: DbClient, roomId: string): Promise<DeleteRoomInput> {
   const p=await transaction(client,()=>previewRoomDelete(client,roomId,session));
-  return {roomId,confirmedName:p.name,expectedRevision:p.revision,token:p.token,requestId:randomUUID()};
+  return {roomId,confirmedName:p.name,confirmationCode:"6",expectedRevision:p.revision,token:p.token,requestId:randomUUID()};
 }
 const commit=(client:DbClient,input:DeleteRoomInput)=>transaction(client,()=>deleteRoom(client,input,session));
 const command=(client:DbClient,action:string,payload:Record<string,unknown>)=>transaction(client,async()=>executeCommand(client,{requestId:randomUUID(),expectedRevision:(await loadDatabase(client)).revision,command:{action,payload}}));
@@ -138,6 +138,8 @@ test("名称、签名、会话、预览过期和并发版本均在删除前拒�
   const {client,engine}=await localDatabase();
   try {
     const {target,other}=await seed(client), input=await ready(client,target.id);
+    await assert.rejects(()=>commit(client,{...input,confirmationCode:"5"}),/数字 6/);
+    await assert.rejects(()=>commit(client,{...input,confirmationCode:undefined}),/数字 6/);
     await assert.rejects(()=>commit(client,{...input,confirmedName:` ${target.name}`}),/不匹配/);
     await assert.rejects(()=>commit(client,{...input,roomId:other.id}),/不匹配/);
     await assert.rejects(()=>commit(client,{...input,token:input.token+"x"}),/凭据/);
