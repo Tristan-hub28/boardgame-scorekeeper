@@ -1,6 +1,6 @@
 # 同桌 · 桌游计分器
 
-本仓库正在准备将三个 Web V0.3 功能合并作为 **v1.3.0** 发布。发布前公网版本按已确认的版本规范记为 **v1.0.0**（开发期间称 Web V0.2，首个成功部署的精确提交待核实）。电脑和平板通过同一个网站使用 Supabase 云端数据。
+本仓库将三个 Web V0.3 功能合并作为 **v1.3.0** 发布。电脑和平板通过同一个网站使用 Supabase 云端数据。首个云端版本 v1.0.0 在开发期间称 Web V0.2，其首次成功部署的精确提交仍待核实。
 
 访问地址：[https://rococo-starburst-fd2827.netlify.app](https://rococo-starburst-fd2827.netlify.app)。输入共享内测密码后即可使用。其他设备保存记录后，请刷新页面或重新进入房间读取最新数据；当前没有实时同步。
 
@@ -27,7 +27,7 @@ pnpm build
 
 三个功能分别在独立开发分支完成，本次按用户要求准备合并部署。发布前执行全部测试，按兼容顺序应用三条新 migration，再合并并推送 `main`，由 Netlify 自动部署；不得修改已执行的历史 migration。部署后验证现有房间、积分、历史战绩与登录。部署设置见 [Netlify 文档](docs/web-v0.2-netlify.md)，普通保皇规则变更及回退方案见 [规则说明](docs/web-v0.3-baohuang.md)。
 
-未发布的第二项功能及其格式兼容、资源限制和恢复边界见 [V0.3 备份导入说明](docs/web-v0.3-backup-import.md)。导入专项测试为 `pnpm test:import` 和 `pnpm test:browser:import`；完整回归还需运行 `pnpm test`、`pnpm test:browser` 和 `pnpm build`。
+第二项功能及其格式兼容、资源限制和恢复边界见 [V0.3 备份导入说明](docs/web-v0.3-backup-import.md)。导入专项测试为 `pnpm test:import` 和 `pnpm test:browser:import`；完整回归还需运行 `pnpm test`、`pnpm test:browser` 和 `pnpm build`。
 
 第三项已结束房间改名、归档、永久删除及安全边界见 [V0.3 房间管理说明](docs/web-v0.3-room-management.md)。专项测试为 `pnpm test:rooms` 和 `pnpm test:browser:rooms`。永久删除没有回收站，代码回退不能恢复已删除数据。
 
