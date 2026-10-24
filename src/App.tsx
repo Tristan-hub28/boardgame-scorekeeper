@@ -490,7 +490,7 @@ export default function App() {
         </nav>
         <div className="sidebar-bottom">
           <span className="local-dot" /> 云端版{" "}
-          <span className="version">V0.2</span>
+          <span className="version">v1.3.0</span>
           <p>
             好朋友，同一桌。
             <br />
@@ -1009,7 +1009,7 @@ export default function App() {
           })()}
         <footer className="page-footer">
           <span>同桌 · 让每一局都有记录</span>
-          <span>CLOUD / V0.2</span>
+          <span>CLOUD / v1.3.0</span>
         </footer>
       </main>
       {modal}
