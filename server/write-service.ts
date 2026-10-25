@@ -5,6 +5,7 @@ import type { Command, CommandResult } from "../src/contracts/api";
 import type { DbClient } from "./postgres/pool";
 import { loadDatabase, saveChanges } from "./postgres/scorekeeper";
 import { lockRevision, findWriteRequest, saveWriteRequest } from "./postgres/commands";
+import { applyGoujiCommand } from "./gouji-service";
 
 export interface WriteCommandRequest { requestId: string; expectedRevision: number; command: Command; }
 
@@ -22,10 +23,31 @@ export async function executeCommand(client: DbClient, input: WriteCommandReques
   }
   if (expectedRevision !== currentRevision)
     throw new ApiError(409, "数据已在其他设备更新，请刷新最新数据后重试", "STALE_VERSION");
-  const before = await loadDatabase(client);
-  const after = structuredClone(before);
-  const output = applyCommand(after, command);
-  await saveChanges(client, before, after);
+  let output: { entityId?: string };
+  if (command.action.startsWith("gouji.")) {
+    output = await applyGoujiCommand(client, command);
+  } else {
+    const before = await loadDatabase(client);
+    const after = structuredClone(before);
+    output = applyCommand(after, command);
+    if (command.action === "player.remove" && typeof command.payload.playerId === "string") {
+      const playerId = command.payload.playerId;
+      const activeGouji = await client.query(
+        `select exists(select 1 from public.gouji_lineup_players p
+          join public.gouji_room_configs c on c.room_id=p.room_id and c.current_lineup_version=p.version
+          join public.rooms r on r.id=p.room_id
+          where p.player_id=$1 and r.status <> 'ended') as used`, [playerId]);
+      if (activeGouji.rows[0].used) throw new ApiError(400, "请先在未结束的够级房间中换下此玩家");
+      const goujiUsed = await client.query(
+        `select exists(select 1 from public.gouji_lineup_players where player_id=$1)
+          or exists(select 1 from public.gouji_round_players where player_id=$1) as used`, [playerId]);
+      if (goujiUsed.rows[0].used && !after.players.some(p => p.id === playerId)) {
+        const previous = before.players.find(p => p.id === playerId);
+        if (previous) after.players.push({ ...previous, active: false });
+      }
+    }
+    await saveChanges(client, before, after);
+  }
   const committedRevision = currentRevision + 1;
   const response = { revision: committedRevision, ...output };
   await saveWriteRequest(client, { requestId, requestHash, action: command.action,

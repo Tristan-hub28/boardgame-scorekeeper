@@ -15,7 +15,7 @@ export async function loadDatabase(client: DbClient): Promise<Database> {
   db.revision = Number(state.rows[0].revision);
   const players = await client.query("select * from public.players order by created_at, id");
   const schemes = await client.query("select * from public.scheme_versions order by created_at, scheme_id, version");
-  const rooms = await client.query("select * from public.rooms order by created_at, id");
+  const rooms = await client.query("select * from public.rooms where game_type='baohuang' order by created_at, id");
   const memberships = await client.query("select * from public.room_membership_versions order by room_id, version");
   const configs = await client.query("select * from public.room_config_versions order by room_id, version");
   const rounds = await client.query("select * from public.rounds order by created_at, id");
