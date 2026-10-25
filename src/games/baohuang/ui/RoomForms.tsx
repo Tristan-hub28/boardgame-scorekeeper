@@ -1,5 +1,6 @@
+import { GameTypeField } from "../../../modules/game-catalog/GameTypeField";
 import { useState } from "react";
-import type { Database, Room, Scheme, Mode } from "../domain/types";
+import type { Database, Room, Scheme, Mode } from "../../../domain/types";
 import { PlayerPicker } from "./PlayerPicker";
 import { SchemeEditor } from "./SchemeEditor";
 import { SchemeSummary } from "./SchemeSummary";
@@ -76,10 +77,7 @@ export function RoomForm({
             onChange={(e) => setName(e.target.value)}
           />
         </label>
-        <label>
-          游戏类型
-          <input value="五人保皇 · 支持普通与独保" readOnly />
-        </label>
+        <GameTypeField gameId="baohuang" />
       </div>
       <PlayerPicker
         players={db.players}

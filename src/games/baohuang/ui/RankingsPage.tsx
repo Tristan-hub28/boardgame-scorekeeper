@@ -5,10 +5,10 @@ import {
   rankingRounds,
   type RankingEntry,
   type RankingKind,
-} from "../domain/rankings";
-import type { Database } from "../domain/types";
-import { Avatar, Empty, Score } from "./ui";
-import "../rankings.css";
+} from "../core/rankings";
+import type { Database } from "../../../domain/types";
+import { Avatar, Empty, Score } from "../../../shared/ui";
+import "./rankings.css";
 
 const boards: {
   kind: RankingKind;

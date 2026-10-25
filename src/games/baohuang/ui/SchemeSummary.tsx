@@ -1,6 +1,6 @@
-import type { Scheme } from "../domain/types";
-import { outcomeNames, roleNames } from "../domain/rules";
-import { soloOutcomeNames } from "../domain/solo";
+import type { Scheme } from "../core/types";
+import { outcomeNames, roleNames } from "../core/rules";
+import { soloOutcomeNames } from "../core/solo";
 export function SchemeSummary({ scheme }: { scheme: Scheme }) {
   return (
     <div className="scheme-summary">

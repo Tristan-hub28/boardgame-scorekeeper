@@ -3,7 +3,7 @@ import { CloudError, type CloudStore } from "../data/storage";
 import { isUuid } from "../data/backup";
 import type { Room } from "../domain/types";
 import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../../server/room-management";
-import { Modal } from "./ui";
+import { Modal } from "../shared/ui";
 
 const pendingKey = "tongzhuo.pending-room-delete.v1";
 export function pendingRoomDelete(): DeleteRoomInput | undefined {

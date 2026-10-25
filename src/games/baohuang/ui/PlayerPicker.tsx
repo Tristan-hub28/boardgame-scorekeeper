@@ -1,6 +1,6 @@
 import { useState } from "react";
-import type { Player } from "../domain/types";
-import { Avatar } from "./ui";
+import type { Player } from "../../../shared/model/player";
+import { Avatar } from "../../../shared/ui";
 export function PlayerPicker({
   players,
   selected,

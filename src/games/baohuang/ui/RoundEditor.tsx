@@ -7,11 +7,11 @@ import {
   rankNames,
   roleLabel,
   roundPoints,
-} from "../domain/rules";
-import { judgeSolo } from "../domain/solo";
-import type { Player, Room, Round } from "../domain/types";
-import type { RoundInput } from "../domain/store";
-import { Avatar, Score } from "./ui";
+} from "../core/rules";
+import { judgeSolo } from "../core/solo";
+import type { Player, Room, Round } from "../../../domain/types";
+import type { RoundInput } from "../../../domain/store";
+import { Avatar, Score } from "../../../shared/ui";
 export function RoundEditor({
   room,
   players,

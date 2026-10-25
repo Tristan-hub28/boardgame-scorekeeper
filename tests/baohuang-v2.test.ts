@@ -2,7 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
 import { readFileSync } from "node:fs";
-import { calculate, judge } from "../src/domain/rules";
+import { calculate, judge } from "../src/games/baohuang/core/rules";
 import { addPlayer, createRoom, emptyDatabase, saveRound, statistics } from "../src/domain/store";
 import { validateDatabase } from "../src/data/validation";
 import { applyCommand } from "../server/commands";

@@ -1,6 +1,6 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
-import { assertFive, calculate, judge } from "../src/domain/rules";
+import { assertFive, calculate, judge } from "../src/games/baohuang/core/rules";
 import {
   addPlayer,
   changeConfig,
@@ -14,8 +14,8 @@ import {
 } from "../src/domain/store";
 import { decode, load, persist, STORAGE_KEY } from "./legacy-storage";
 import type { Outcome, Scheme } from "../src/domain/types";
-import { judgeSolo } from "../src/domain/solo";
-import { roleLabel } from "../src/domain/rules";
+import { judgeSolo } from "../src/games/baohuang/core/solo";
+import { roleLabel } from "../src/games/baohuang/core/rules";
 
 test("损坏的玩家引用、分数、规则快照与记录结构拒绝载入且保留原始内容", () => {
   const { db, ids, room } = fixture();

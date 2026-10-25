@@ -1,6 +1,6 @@
-import type { Database, Round } from "../domain/types";
-import { statistics } from "../domain/store";
-import { Avatar, Score } from "./ui";
+import type { Database, Round } from "../../../domain/types";
+import { statistics } from "../core/statistics";
+import { Avatar, Score } from "../../../shared/ui";
 export function Leaderboard({
   db,
   rounds,

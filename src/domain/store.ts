@@ -7,7 +7,6 @@ import type {
   Round,
   RoundData,
   Scheme,
-  Stats,
 } from "./types";
 export const emptyDatabase = (): Database => ({
   schemaVersion: 1,
@@ -218,32 +217,4 @@ export function revokeRound(db: Database, id: string, reason: string) {
   round.revokedAt = now();
   round.revokeReason = reason.trim();
 }
-export function statistics(rounds: Round[], ids: string[]): Stats[] {
-  return [...new Set(ids)]
-    .map((playerId) => {
-      const s: Stats = {
-        playerId,
-        played: 0,
-        points: 0,
-        wins: 0,
-        losses: 0,
-        draws: 0,
-        winRate: 0,
-      };
-      for (const r of rounds) {
-        if (r.revokedAt || !r.playerIds.includes(playerId)) continue;
-        s.played++;
-        s.points = roundPoints(s.points + r.finalScores[playerId]);
-        if (r.outcome === "draw") s.draws++;
-        else if (
-          (r.emperorId === playerId || r.guardId === playerId) ===
-          (r.outcome === "royal")
-        )
-          s.wins++;
-        else s.losses++;
-      }
-      s.winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
-      return s;
-    })
-    .sort((a, b) => b.points - a.points || b.wins - a.wins);
-}
+export { statistics } from "../games/baohuang/core/statistics";

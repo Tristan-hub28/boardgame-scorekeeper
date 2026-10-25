@@ -11,7 +11,7 @@ import {
   rankPlayers,
   rankingMonth,
   rankingRounds,
-} from "../src/domain/rankings";
+} from "../src/games/baohuang/core/rankings";
 import { decode } from "./legacy-storage";
 import type { Scheme } from "../src/domain/types";
 

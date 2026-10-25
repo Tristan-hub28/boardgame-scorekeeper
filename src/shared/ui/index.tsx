@@ -1,4 +1,4 @@
-import { useEffect, useRef, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 export function Avatar({ name, index = 0 }: { name: string; index?: number }) {
   return (
     <span className={`avatar tone-${index % 5}`}>
@@ -107,3 +107,56 @@ export const timeLabel = (at: string) =>
     hour: "2-digit",
     minute: "2-digit",
   });
+
+export function Metric({
+  label,
+  value,
+  note,
+}: {
+  label: string;
+  value: string | number;
+  note: string;
+}) {
+  return (
+    <div className="metric">
+      <span>{label}</span>
+      <strong>{value}</strong>
+      <small>{note}</small>
+    </div>
+  );
+}
+export function NameForm({
+  initial = "",
+  label,
+  onSave,
+}: {
+  initial?: string;
+  label: string;
+  onSave: (value: string) => void;
+}) {
+  const [value, setValue] = useState(initial);
+  return (
+    <form
+      onSubmit={(e) => {
+        e.preventDefault();
+        onSave(value);
+      }}
+    >
+      <label>
+        {label}
+        <input
+          autoFocus
+          required
+          maxLength={label.includes("原因") ? 300 : 30}
+          value={value}
+          onChange={(e) => setValue(e.target.value)}
+        />
+      </label>
+      <footer className="form-footer">
+        <button className="primary" type="submit" disabled={!value.trim()}>
+          保存
+        </button>
+      </footer>
+    </form>
+  );
+}

@@ -1,6 +1,6 @@
-import type { Database, Round } from "../domain/types";
-import { outcomeLabel, rankNames, roleLabel } from "../domain/rules";
-import { Empty, Score, timeLabel } from "./ui";
+import type { Database, Round } from "../../../domain/types";
+import { outcomeLabel, rankNames, roleLabel } from "../core/rules";
+import { Empty, Score, timeLabel } from "../../../shared/ui";
 import { SchemeSummary } from "./SchemeSummary";
 export function HistoryList({
   db,

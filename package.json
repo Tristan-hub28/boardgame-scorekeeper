@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "node scripts/dev-cloud.mjs",
     "dev:api": "node --env-file=.env.local --import tsx scripts/dev-api.ts",
-    "build": "tsc -b && vite build",
+    "build": "tsc -p src/games/baohuang/core/tsconfig.json && tsc -b && vite build",
+    "check:core": "tsc -p src/games/baohuang/core/tsconfig.json",
     "preview": "vite preview --host 0.0.0.0",
     "test": "tsx --test tests/*.test.ts tests/server-db.integration.ts",
     "test:db": "tsx --test tests/baohuang-v2.test.ts tests/server-db.integration.ts",

@@ -1,19 +1,19 @@
 import { useState } from "react";
-import { now, uid } from "../domain/store";
+import { now, uid } from "../../../domain/store";
 import {
   outcomeNames,
   rankNames,
   roleNames,
   validateScheme,
-} from "../domain/rules";
+} from "../core/rules";
 import type {
   Outcome,
   Role,
   Scheme,
   SoloRole,
   SoloScoring,
-} from "../domain/types";
-import { soloOutcomeNames } from "../domain/solo";
+} from "../core/types";
+import { soloOutcomeNames } from "../core/solo";
 const outcomes: Outcome[] = ["royal", "draw", "civilian"];
 const roles: Role[] = ["emperor", "guard", "civilian"];
 const soloRoles: SoloRole[] = ["emperor", "civilian"];

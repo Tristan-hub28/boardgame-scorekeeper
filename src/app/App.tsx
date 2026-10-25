@@ -1,23 +1,26 @@
+import { LoginGate } from "../modules/auth/LoginGate";
+import { RoomPage } from "../games/baohuang/ui/RoomPage";
+import { statistics } from "../games/baohuang/core/statistics";
+import { statusNames } from "../modules/rooms/presentation";
 import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
 import type {
   Database,
-  Mode,
   Player,
   Room,
   Round,
   Scheme,
-} from "./domain/types";
-import { emptyDatabase, isUsed, statistics } from "./domain/store";
-import { CloudError, CloudStore } from "./data/storage";
-import { Avatar, Empty, Modal, Score, timeLabel } from "./components/ui";
-import { HistoryList } from "./components/HistoryList";
-import { Leaderboard } from "./components/Leaderboard";
-import { RoomForm, MembersForm, SettingsForm } from "./components/RoomForms";
-import { SchemeEditor } from "./components/SchemeEditor";
-import { RoundEditor } from "./components/RoundEditor";
-import { RankingsPage } from "./components/RankingsPage";
-import { DataManagement } from "./components/DataManagement";
-import { pendingRoomDelete, RoomDeleteDialog, RoomRename } from "./components/RoomManagement";
+} from "../domain/types";
+import { emptyDatabase, isUsed } from "../domain/store";
+import { CloudError, CloudStore } from "../data/storage";
+import { Avatar, Empty, Modal, Score, timeLabel, Metric, NameForm } from "../shared/ui";
+import { HistoryList } from "../games/baohuang/ui/HistoryList";
+import { Leaderboard } from "../games/baohuang/ui/Leaderboard";
+import { RoomForm, MembersForm, SettingsForm } from "../games/baohuang/ui/RoomForms";
+import { SchemeEditor } from "../games/baohuang/ui/SchemeEditor";
+import { RoundEditor } from "../games/baohuang/ui/RoundEditor";
+import { RankingsPage } from "../games/baohuang/ui/RankingsPage";
+import { DataManagement } from "../components/DataManagement";
+import { pendingRoomDelete, RoomDeleteDialog, RoomRename } from "../components/RoomManagement";
 
 type Page =
   | { kind: "home" | "players" | "history" | "rankings" | "settings" | "archived" }
@@ -28,9 +31,6 @@ type Dialog =
   | { kind: "round"; roomId: string; round?: Round }
   | { kind: "members" | "settings" | "end"; roomId: string }
   | { kind: "revoke"; round: Round };
-const statusNames = { active: "进行中", paused: "已暂停", ended: "已结束" };
-const modeName = (mode: Mode) =>
-  mode === "standard" ? "标准计分" : "综合计分";
 function download(name: string, content: string) {
   const url = URL.createObjectURL(
     new Blob([content], { type: "application/json" }),
@@ -776,171 +776,24 @@ export default function App() {
           {archivedRooms.length ? <div className="room-grid">{[...archivedRooms].reverse().map(roomCard)}</div> : <Empty title="暂无归档房间">已结束的房间可以归档到这里。</Empty>}
         </>}
         {page.kind === "room" && !room && <Empty title="房间不存在或已永久删除">请返回概览读取最新房间列表。</Empty>}
-        {room && (
-          <>
-            <button
-              className="text-button back"
-              onClick={() => go({ kind: "home" })}
-            >
-              ← 返回概览
-            </button>
-            <div className="page-heading">
-              <div>
-                <div className="eyebrow">
-                  五人保皇{" "}
-                  <span className={`status ${room.status}`}>
-                    {statusNames[room.status]}
-                  </span>
-                </div>
-                <h1>{room.name}</h1>
-                <p>
-                  {room.scheme.name} · v{room.scheme.version} ·{" "}
-                  {modeName(room.mode)}
-                </p>
-              </div>
-              <button
-                className="primary"
-                disabled={room.status !== "active"}
-                onClick={() => setDialog({ kind: "round", roomId: room.id })}
-              >
-                ＋ 记录新一局
-              </button>
-            </div>
-            {room.status === "ended" && (
-              <div className="report-banner">
-                <span>✓</span>
-                <div>
-                  <h2>本场结算报告</h2>
-                  <p>
-                    {timeLabel(room.createdAt)} — {timeLabel(room.endedAt!)} ·{" "}
-                    {roomRounds(room.id).filter((r) => !r.revokedAt).length}{" "}
-                    局有效对局。下方展示全部参与者最终战绩，历史纠错会同步更新结算。
-                  </p>
-                </div>
-              </div>
-            )}
-            {room.archivedAt && <p className="notice">此房间已归档，所有战绩仍计入个人统计。</p>}
-            {room.status === "ended" && <section className="panel ended-room-management"><h2>已结束房间管理</h2>
+        {room && <RoomPage room={room} rounds={roomRounds(room.id)} playerName={playerName}
+          allPlayers={allPlayers} showHistory={showHistory}
+          onBack={() => go({ kind: "home" })}
+          onAction={kind => setDialog({ kind, roomId: room.id })}
+          onToggleStatus={() => void act("room.setStatus", { roomId: room.id,
+            status: room.status === "active" ? "paused" : "active" })}
+          onAllPlayersChange={setAllPlayers} onToggleHistory={() => setShowHistory(!showHistory)}
+          leaderboard={ranking(roomRounds(room.id), allPlayers || room.status === "ended"
+            ? [...new Set(room.memberships.flatMap(m => m.playerIds))] : room.currentPlayerIds)}
+          history={history(showHistory ? roomRounds(room.id) : roomRounds(room.id).slice(-3))}
+          management={room.status === "ended" && <section className="panel ended-room-management"><h2>已结束房间管理</h2>
               <RoomRename key={`${room.id}:${room.name}`} room={room} onSave={async name => (await act("room.rename",{ roomId:room.id,name },"房间名称已保存")).ok} />
               <div className="room-management-actions">
                 <button disabled={busy || refreshing || stale || hasPending} onClick={() => void act("room.archive",{ roomId:room.id,archived:!room.archivedAt },room.archivedAt ? "已取消归档" : "房间已归档")}>{room.archivedAt ? "取消归档" : "归档房间"}</button>
                 <button className="danger" disabled={busy || refreshing || stale || hasPending} onClick={() => setDeletingRoom(room.id)}>永久删除房间</button>
               </div>
             </section>}
-            {room.status === "paused" && (
-              <div className="notice warning">
-                房间已暂停。恢复后可以继续记录新对局。
-              </div>
-            )}
-            <div className="room-toolbar">
-              <span>
-                <strong>
-                  {roomRounds(room.id).filter((r) => !r.revokedAt).length}
-                </strong>{" "}
-                局已完成
-              </span>
-              <div>
-                {room.status !== "ended" && (
-                  <>
-                    <button
-                      onClick={() =>
-                        setDialog({ kind: "members", roomId: room.id })
-                      }
-                    >
-                      更换玩家
-                    </button>
-                    <button
-                      onClick={() =>
-                        setDialog({ kind: "settings", roomId: room.id })
-                      }
-                    >
-                      房间设置
-                    </button>
-                    <button
-                      onClick={() =>
-                        void act("room.setStatus", { roomId: room.id,
-                          status: room.status === "active" ? "paused" : "active" })
-                      }
-                    >
-                      {room.status === "active" ? "暂停房间" : "恢复游戏"}
-                    </button>
-                    <button
-                      className="text-button danger"
-                      onClick={() =>
-                        setDialog({ kind: "end", roomId: room.id })
-                      }
-                    >
-                      结束房间
-                    </button>
-                  </>
-                )}
-              </div>
-            </div>
-            <section className="panel">
-              <div className="section-title panel-header">
-                <h2>积分榜</h2>
-                <div className="segmented">
-                  <button
-                    className={
-                      !allPlayers && room.status !== "ended" ? "selected" : ""
-                    }
-                    onClick={() => setAllPlayers(false)}
-                    disabled={room.status === "ended"}
-                  >
-                    当前玩家
-                  </button>
-                  <button
-                    className={
-                      allPlayers || room.status === "ended" ? "selected" : ""
-                    }
-                    onClick={() => setAllPlayers(true)}
-                  >
-                    全部参与者
-                  </button>
-                </div>
-              </div>
-              {ranking(
-                roomRounds(room.id),
-                allPlayers || room.status === "ended"
-                  ? [...new Set(room.memberships.flatMap((m) => m.playerIds))]
-                  : room.currentPlayerIds,
-              )}
-              <p className="table-note">
-                胜率 = 胜利局数 ÷ 有效参与局数（含平局）。撤销对局不计入统计。
-              </p>
-            </section>
-            <details className="membership-log">
-              <summary>查看成员与计分方案变更</summary>
-              {room.memberships.map((m, i) => (
-                <p key={`m${i}`}>
-                  {timeLabel(m.at)} · {i === 0 ? "开场名单" : "更换玩家"}：
-                  {m.playerIds.map(playerName).join("、")}
-                </p>
-              ))}
-              {room.configHistory.map((c, i) => (
-                <p key={`c${i}`}>
-                  {timeLabel(c.at)} · {c.scheme.name} v{c.scheme.version} ·{" "}
-                  {modeName(c.mode)}
-                </p>
-              ))}
-            </details>
-            <div className="section-title spacious">
-              <h2>
-                本房间对局{" "}
-                <span className="count">{roomRounds(room.id).length}</span>
-              </h2>
-              <button
-                className="text-button"
-                onClick={() => setShowHistory(!showHistory)}
-              >
-                {showHistory ? "收起历史" : "查看历史对局 ↓"}
-              </button>
-            </div>
-            {history(
-              showHistory ? roomRounds(room.id) : roomRounds(room.id).slice(-3),
-            )}
-          </>
-        )}
+        />}
         {profile &&
           (() => {
             const s = statistics(validRounds, [profile.id])[0];
@@ -1016,93 +869,5 @@ export default function App() {
       {deletingRoom && <RoomDeleteDialog api={api} roomId={deletingRoom} onClose={() => setDeletingRoom(undefined)} onLock={setImportLocked} onSessionExpired={expired}
         onDeleted={async () => { const ok = await refresh(); setPage({ kind:"home" }); return ok; }} />}
     </div>
-  );
-}
-function LoginGate({ state, message, busy, onLogin, onRetry }: {
-  state: "checking" | "login" | "error";
-  message: string;
-  busy: boolean;
-  onLogin: (password: string) => Promise<void>;
-  onRetry: () => Promise<void>;
-}) {
-  const [password, setPassword] = useState("");
-  return (
-    <main className="login-screen">
-      <div className="login-card">
-        <div className="brand-symbol">♧</div>
-        <h1>同桌</h1>
-        <p>好朋友，同一桌。输入内测访问密码，继续记录每一局。</p>
-        {state === "checking" ? <p role="status">正在连接云端…</p> :
-          state === "error" ? (
-            <>
-              <p className="error" role="alert">{message || "云端暂时不可用，请检查网络后重试。"}</p>
-              <button className="primary" onClick={() => void onRetry()}>重试连接</button>
-            </>
-          ) : (
-            <form onSubmit={(event) => {
-              event.preventDefault();
-              void onLogin(password).finally(() => setPassword(""));
-            }}>
-              <label htmlFor="access-password">内测访问密码</label>
-              <input id="access-password" type="password" autoComplete="current-password"
-                required value={password} onChange={(event) => setPassword(event.target.value)} />
-              {message && <p className="error" role="alert">{message}</p>}
-              <button className="primary" type="submit" disabled={busy || !password}>进入计分器</button>
-            </form>
-          )}
-      </div>
-    </main>
-  );
-}
-function Metric({
-  label,
-  value,
-  note,
-}: {
-  label: string;
-  value: string | number;
-  note: string;
-}) {
-  return (
-    <div className="metric">
-      <span>{label}</span>
-      <strong>{value}</strong>
-      <small>{note}</small>
-    </div>
-  );
-}
-function NameForm({
-  initial = "",
-  label,
-  onSave,
-}: {
-  initial?: string;
-  label: string;
-  onSave: (value: string) => void;
-}) {
-  const [value, setValue] = useState(initial);
-  return (
-    <form
-      onSubmit={(e) => {
-        e.preventDefault();
-        onSave(value);
-      }}
-    >
-      <label>
-        {label}
-        <input
-          autoFocus
-          required
-          maxLength={label.includes("原因") ? 300 : 30}
-          value={value}
-          onChange={(e) => setValue(e.target.value)}
-        />
-      </label>
-      <footer className="form-footer">
-        <button className="primary" type="submit" disabled={!value.trim()}>
-          保存
-        </button>
-      </footer>
-    </form>
   );
 }
