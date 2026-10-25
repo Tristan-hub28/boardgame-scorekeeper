@@ -1,36 +1,13 @@
 import { createServer } from "node:http";
-import {
-  handleCommand, handleData, handleExport, handleHistory, handleLeaderboard,
-  handleLogin, handleLogout, handleSession,
-} from "../server/http";
-import { importHandler, IMPORT_REQUEST_LIMIT } from "../server/import-http";
-import { roomDeleteHandler } from "../server/room-http";
-
-const handlers: Record<string, (request: Request) => Promise<Response>> = {
-  "/api/auth/login": handleLogin,
-  "/api/auth/logout": handleLogout,
-  "/api/auth/session": handleSession,
-  "/api/data": handleData,
-  "/api/command": handleCommand,
-  "/api/leaderboard": handleLeaderboard,
-  "/api/history": handleHistory,
-  "/api/export": handleExport,
-  "/api/import/preview": importHandler("preview"),
-  "/api/import/prepare": importHandler("prepare"),
-  "/api/import/commit": importHandler("commit"),
-  "/api/import/result": importHandler("result"),
-  "/api/rooms/delete/preview": roomDeleteHandler("preview"),
-  "/api/rooms/delete/commit": roomDeleteHandler("commit"),
-  "/api/rooms/delete/result": roomDeleteHandler("result"),
-};
+import { hasApiRoute, routeApi } from "../server/router";
+import { IMPORT_REQUEST_LIMIT } from "../server/import-http";
+import { appOrigin } from "../server/config";
 
 const server = createServer(async (incoming, outgoing) => {
   try {
-    const origin = process.env.APP_ORIGIN;
-    if (!origin) throw new Error("APP_ORIGIN is not configured");
+    const origin = appOrigin();
     const url = new URL(incoming.url ?? "/", origin);
-    const handler = handlers[url.pathname];
-    if (!handler) { outgoing.writeHead(404).end(); return; }
+    if (!hasApiRoute(url.pathname)) { outgoing.writeHead(404).end(); return; }
     const chunks: Buffer[] = [];
     let size = 0;
     for await (const chunk of incoming) {
@@ -48,7 +25,7 @@ const server = createServer(async (incoming, outgoing) => {
     const request = new Request(url, { method, headers,
       ...(method !== "GET" && method !== "HEAD" ? { body: Buffer.concat(chunks) } : {}),
     });
-    const response = await handler(request);
+    const response = await routeApi(request);
     const responseHeaders: Record<string, string> = {};
     response.headers.forEach((value, name) => { responseHeaders[name] = value; });
     outgoing.writeHead(response.status, responseHeaders);

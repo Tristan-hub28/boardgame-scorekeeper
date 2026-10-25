@@ -1,6 +1,9 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
 import { ApiError } from "./errors";
-import { transaction, type DbClient } from "./database";
+import { transaction } from "./postgres/transaction";
+import type { DbClient } from "./postgres/pool";
+import { lookupSession, lockLoginAttempt, recordFailedLogin, recordSuccessfulLogin, createSessionRecord, revokeSessionRecord } from "./postgres/auth";
+import { rawAuthSecret, appOrigin, accessPasswordHash } from "./config";
 
 const derive = (password: string, salt: Buffer) => new Promise<Buffer>((resolve, reject) =>
   scryptCallback(password, salt, 64, SCRYPT_OPTIONS, (error, key) =>
@@ -13,7 +16,7 @@ const SCRYPT_OPTIONS = { N: 16_384, r: 8, p: 1 };
 
 const sha256 = (value: string) => createHash("sha256").update(value).digest("hex");
 const secret = (): Buffer => {
-  const raw = process.env.AUTH_SECRET;
+  const raw = rawAuthSecret();
   if (!raw || raw.length % 2 !== 0 || !/^[0-9a-f]{64,}$/i.test(raw))
     throw new Error("AUTH_SECRET must be at least 32 random bytes in hex");
   return Buffer.from(raw, "hex");
@@ -37,8 +40,7 @@ export async function verifyPassword(password: string, encoded: string): Promise
 }
 
 export function assertOrigin(request: Request): void {
-  const expected = process.env.APP_ORIGIN;
-  if (!expected) throw new Error("APP_ORIGIN is not configured");
+  const expected = appOrigin();
   const origin = request.headers.get("origin");
   if (!origin || origin !== new URL(expected).origin ||
       request.headers.get("sec-fetch-site") === "cross-site")
@@ -63,11 +65,7 @@ export interface Session { token: string; csrfToken: string; expiresAt: string; 
 export async function requireSession(request: Request, client?: DbClient): Promise<Session> {
   const token = cookieToken(request);
   if (!token) throw new ApiError(401, "请先输入内测访问密码", "UNAUTHORIZED");
-  const lookup = (db: DbClient) => db.query(
-    `select expires_at, csrf_hash from public.access_sessions
-     where token_hash=$1 and revoked_at is null and expires_at > now()${client ? " for share" : ""}`,
-    [sha256(token)],
-  );
+  const lookup = (db: DbClient) => lookupSession(db, sha256(token), !!client);
   const result = client ? await lookup(client) : await transaction(lookup, true);
   if (result.rows.length !== 1) throw new ApiError(401, "登录已过期，请重新验证", "UNAUTHORIZED");
   const csrfToken = csrfFor(token);
@@ -94,13 +92,11 @@ export async function loginWithClient(client: DbClient, request: Request, passwo
   { ok: true; token: string; csrfToken: string; expiresAt: string } | { ok: false; limited: boolean }
 > {
   assertOrigin(request);
-  const encoded = process.env.ACCESS_PASSWORD_HASH;
-  if (!encoded) throw new Error("ACCESS_PASSWORD_HASH is not configured");
+  const encoded = accessPasswordHash();
   // The hosting adapter supplies the trusted client IP. Never trust a request
   // header here: callers can forge X-Forwarded-For and bypass rate limiting.
   const clientKey = mac(`login-ip:${clientIp.trim() || "unknown"}`);
-  await client.query("insert into public.login_attempts(client_key) values($1) on conflict do nothing", [clientKey]);
-  const row = (await client.query("select * from public.login_attempts where client_key=$1 for update", [clientKey])).rows[0];
+  const row = await lockLoginAttempt(client, clientKey);
   const now = Date.now();
   if (row.blocked_until && new Date(row.blocked_until).getTime() > now) return { ok: false, limited: true };
   const windowStart = new Date(row.window_start).getTime();
@@ -108,25 +104,15 @@ export async function loginWithClient(client: DbClient, request: Request, passwo
   const valid = await verifyPassword(password, encoded);
   if (!valid) {
     const count = failed + 1;
-    await client.query(
-      `update public.login_attempts set window_start=$2, failed_count=$3,
-       blocked_until=$4, last_attempt_at=now() where client_key=$1`,
-      [clientKey, failed === 0 ? new Date(now) : row.window_start, count,
-        count >= MAX_FAILURES ? new Date(now + WINDOW_MS) : null],
-    );
+    await recordFailedLogin(client, clientKey, failed === 0 ? new Date(now) : row.window_start, count,
+      count >= MAX_FAILURES ? new Date(now + WINDOW_MS) : null);
     return { ok: false, limited: count >= MAX_FAILURES };
   }
-  await client.query(
-    "update public.login_attempts set window_start=now(), failed_count=0, blocked_until=null, last_attempt_at=now() where client_key=$1",
-    [clientKey],
-  );
+  await recordSuccessfulLogin(client, clientKey);
   const token = randomBytes(32).toString("base64url");
   const csrfToken = csrfFor(token);
   const expiresAt = new Date(now + SESSION_SECONDS * 1000).toISOString();
-  await client.query(
-    "insert into public.access_sessions(token_hash, csrf_hash, expires_at) values($1,$2,$3)",
-    [sha256(token), sha256(csrfToken), expiresAt],
-  );
+  await createSessionRecord(client, sha256(token), sha256(csrfToken), expiresAt);
   return { ok: true, token, csrfToken, expiresAt };
 }
 
@@ -135,5 +121,5 @@ export async function logout(session: Session): Promise<void> {
 }
 
 export async function revokeSession(client: DbClient, session: Session): Promise<void> {
-  await client.query("update public.access_sessions set revoked_at=now() where token_hash=$1 and revoked_at is null", [sha256(session.token)]);
+  await revokeSessionRecord(client, sha256(session.token));
 }

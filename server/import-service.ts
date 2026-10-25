@@ -1,9 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { rawAuthSecret } from "./config";
 import { ApiError } from "./errors";
-import type { DbClient } from "./database";
+import type { DbClient } from "./postgres/pool";
 import type { Session } from "./auth";
-import { loadBackup } from "./backup";
-import { writeImport } from "./import-database";
+import { loadBackup } from "./postgres/backup";
+import { writeImport, findImportBatch, findWriteRequestId, saveImportBatch, saveImportItems, saveImportRevision, findImportResult } from "./postgres/import";
+import { lockRevision } from "./postgres/commands";
+import { setDestructiveWriteLimits } from "./postgres/transaction";
 import { canonical, checkBackup, isUuid, object, parseBackup, same, type Backup } from "../src/modules/data-management/backup";
 import { buildImportPlan, flattenBackup, type ImportChoices, type ImportPreview } from "../src/modules/data-management/import-plan";
 
@@ -13,7 +16,7 @@ const hash = (v: unknown) => createHash("sha256").update(canonical(v)).digest("h
 const backupHash = (b: Backup) => hash({ data: b.data, references: b.references, sourceInstanceId: b.sourceInstanceId });
 const sessionHash = (s: Session) => hash(s.token);
 function signature(payload: string): string {
-  const secret = process.env.AUTH_SECRET;
+  const secret = rawAuthSecret();
   if (!secret || !/^[0-9a-f]{64,}$/i.test(secret) || secret.length % 2) throw new Error("AUTH_SECRET is invalid");
   return createHmac("sha256", Buffer.from(secret,"hex")).update(`backup-import-v1:${payload}`).digest("hex");
 }
@@ -61,15 +64,14 @@ export async function commitImport(client: DbClient, raw: unknown, session: Sess
   const input = request(raw,true) as CommitImportRequest;
   const c = verify(input.token,session), source = parseBackup(input.backup);
   const requestHash = hash(input);
-  await client.query("set local lock_timeout = '3s'");
-  await client.query("set local statement_timeout = '15s'");
-  const locked = await client.query("select revision from public.scorekeeper_state where id=true for update");
-  const existing = await client.query("select request_hash,session_hash,result_data from public.import_batches where request_id=$1",[input.requestId]);
+  await setDestructiveWriteLimits(client);
+  const locked = await lockRevision(client);
+  const existing = await findImportBatch(client,input.requestId);
   if (existing.rows.length) {
     if (existing.rows[0].request_hash !== requestHash || existing.rows[0].session_hash !== sessionHash(session)) throw new ApiError(409,"请求 ID 已被用于另一项导入","REQUEST_ID_REUSED");
     return { ...existing.rows[0].result_data, replayed: true };
   }
-  if ((await client.query("select request_id from public.write_requests where request_id=$1",[input.requestId])).rows.length) throw new ApiError(409,"请求 ID 已被用于其他操作","REQUEST_ID_REUSED");
+  if ((await findWriteRequestId(client,input.requestId)).rows.length) throw new ApiError(409,"请求 ID 已被用于其他操作","REQUEST_ID_REUSED");
   if (Date.parse(c.expiresAt) <= Date.now()) throw new ApiError(409,"最终预览已过期，请重新预览并备份","IMPORT_EXPIRED");
   assertRevision(input.expectedRevision,Number(locked.rows[0].revision));
   if (c.revision !== input.expectedRevision || c.sourceHash !== backupHash(source) || c.choicesHash !== hash(input.choices)) throw new ApiError(400,"文件或处理选择已改变，请重新预览","IMPORT_CHANGED");
@@ -85,19 +87,17 @@ export async function commitImport(client: DbClient, raw: unknown, session: Sess
   const report: ImportReport = { requestId: input.requestId, revision, committedAt: new Date().toISOString(),
     counts: plan.preview.counts, changes: plan.preview.changes,
     items: plan.preview.items.map(i => ({ key: i.key, label: i.label, status: i.status, decision: i.choice })) };
-  await client.query(`insert into public.import_batches(request_id,request_hash,source_hash,session_hash,expected_revision,committed_revision,result_data)
-    values($1,$2,$3,$4,$5,$6,$7)`,[input.requestId,requestHash,c.sourceHash,sessionHash(session),before.data.revision,revision,report]);
+  await saveImportBatch(client,{ requestId: input.requestId,requestHash,sourceHash:c.sourceHash,
+    sessionHash:sessionHash(session),expectedRevision:before.data.revision,committedRevision:revision,report });
   const oldEntries = flattenBackup(before), sourceEntries = flattenBackup(source);
   const audits = plan.preview.items.map(item => ({ item_key: item.key, kind: item.kind, decision: item.choice, classification: item.status,
     before_data: oldEntries.get(item.key)?.value ?? null, source_data: sourceEntries.get(item.key)!.value, after_data: plan.entries.get(item.key)?.value ?? null }));
-  await client.query(`insert into public.import_items(request_id,item_key,kind,decision,classification,before_data,source_data,after_data)
-    select $1,x.item_key,x.kind,x.decision,x.classification,x.before_data,x.source_data,x.after_data
-    from jsonb_to_recordset($2::jsonb) as x(item_key text,kind text,decision text,classification text,before_data jsonb,source_data jsonb,after_data jsonb)`,[input.requestId,JSON.stringify(audits)]);
-  if (revision !== before.data.revision) await client.query("update public.scorekeeper_state set revision=$1,updated_at=now() where id=true",[revision]);
+  await saveImportItems(client,input.requestId,audits);
+  if (revision !== before.data.revision) await saveImportRevision(client,revision);
   return report;
 }
 export async function importResult(client: DbClient, id: string, session: Session): Promise<ImportReport | null> {
   checkBackup(isUuid(id),"requestId","请求 ID 无效");
-  const rows = await client.query("select result_data from public.import_batches where request_id=$1 and session_hash=$2",[id,sessionHash(session)]);
+  const rows = await findImportResult(client,id,sessionHash(session));
   return rows.rows[0]?.result_data ?? null;
 }

@@ -1,7 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
+import { rawAuthSecret } from "./config";
+import { findRoomDeletionResult, findRoomDeletion, findOtherRequest, executeRoomDeletion } from "./postgres/rooms";
+import { lockRevision } from "./postgres/commands";
+import { setDestructiveWriteLimits } from "./postgres/transaction";
 import type { Session } from "./auth";
 import { ApiError } from "./errors";
-import { loadDatabase, type DbClient } from "./database";
+import { loadDatabase } from "./postgres/scorekeeper";
+import type { DbClient } from "./postgres/pool";
 import { canonical, isUuid, object } from "../src/shared/validation";
 import { statistics } from "../src/domain/store";
 
@@ -9,7 +14,7 @@ import type { DeleteRoomInput, DeleteRoomReport, DeleteRoomPreview } from "../sr
 export type { DeleteRoomInput, DeleteRoomReport, DeleteRoomPreview } from "../src/contracts/rooms";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 function mac(raw: string) {
-  const secret = process.env.AUTH_SECRET;
+  const secret = rawAuthSecret();
   if (!secret || !/^[0-9a-f]{64,}$/i.test(secret) || secret.length % 2) throw new Error("AUTH_SECRET is invalid");
   return createHmac("sha256",Buffer.from(secret,"hex")).update(`room-delete-v1:${raw}`).digest("hex");
 }
@@ -39,7 +44,7 @@ export async function previewRoomDelete(client: DbClient, roomId: string, sessio
 }
 export async function roomDeleteResult(client: DbClient, requestId: string, session: Session): Promise<DeleteRoomReport | null> {
   if (!isUuid(requestId)) throw new ApiError(400,"请求 ID 无效");
-  const rows = await client.query("select result_data from public.room_deletions where request_id=$1 and session_hash=$2",[requestId,hash(session.token)]);
+  const rows = await findRoomDeletionResult(client,requestId,hash(session.token));
   return rows.rows[0]?.result_data ?? null;
 }
 export async function deleteRoom(client: DbClient, raw: unknown, session: Session): Promise<DeleteRoomReport> {
@@ -50,10 +55,9 @@ export async function deleteRoom(client: DbClient, raw: unknown, session: Sessio
   if (input.confirmationCode !== undefined && input.confirmationCode !== "6")
     throw new ApiError(400,"请输入数字 6 确认永久删除");
   const confirmation = verify(input.token,session), requestHash = hash(canonical(input));
-  await client.query("set local lock_timeout = '3s'");
-  await client.query("set local statement_timeout = '15s'");
-  const state = await client.query("select revision from public.scorekeeper_state where id=true for update");
-  const prior = await client.query("select request_hash,session_hash,result_data from public.room_deletions where request_id=$1",[input.requestId]);
+  await setDestructiveWriteLimits(client);
+  const state = await lockRevision(client);
+  const prior = await findRoomDeletion(client,input.requestId);
   if (prior.rows.length) {
     if (prior.rows[0].request_hash !== requestHash || prior.rows[0].session_hash !== hash(session.token)) throw new ApiError(409,"请求 ID 已用于其他操作","REQUEST_ID_REUSED");
     return { ...prior.rows[0].result_data,replayed: true };
@@ -65,11 +69,11 @@ export async function deleteRoom(client: DbClient, raw: unknown, session: Sessio
   if (Number(state.rows[0].revision) !== input.expectedRevision) throw new ApiError(409,"云端数据已改变，请重新预览并确认删除","STALE_VERSION");
   if (confirmation.roomId !== input.roomId || confirmation.revision !== input.expectedRevision || confirmation.name !== input.confirmedName)
     throw new ApiError(400,"房间名称或删除确认不匹配，请重新预览");
-  for (const table of ["write_requests","import_batches"]) {
-    if ((await client.query(`select request_id from public.${table} where request_id=$1`,[input.requestId])).rows.length)
+  for (const table of ["write_requests","import_batches"] as const) {
+    if ((await findOtherRequest(client,table,input.requestId)).rows.length)
       throw new ApiError(409,"请求 ID 已用于其他操作","REQUEST_ID_REUSED");
   }
-  const result = await client.query("select public.delete_ended_room($1,$2,$3,$4,$5,$6) as result",
-    [input.roomId,input.confirmedName,input.expectedRevision,input.requestId,requestHash,hash(session.token)]);
+  const result = await executeRoomDeletion(client,{ roomId:input.roomId,confirmedName:input.confirmedName,
+    expectedRevision:input.expectedRevision,requestId:input.requestId,requestHash,sessionHash:hash(session.token) });
   return result.rows[0].result;
 }

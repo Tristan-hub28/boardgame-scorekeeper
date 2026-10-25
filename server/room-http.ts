@@ -1,6 +1,6 @@
 import { assertCsrf, requireSession } from "./auth";
 import { ApiError } from "./errors";
-import { transaction } from "./database";
+import { transaction, setRepeatableRead } from "./postgres/transaction";
 import { handleError } from "./http";
 import { BackupError, object } from "../src/shared/validation";
 import { deleteRoom, previewRoomDelete, roomDeleteResult } from "./room-management";
@@ -14,7 +14,7 @@ export function roomDeleteHandler(kind: "preview" | "commit" | "result") {
       if (kind !== "result") assertCsrf(request,session);
       const input = kind === "result" ? null : await readJsonRequest(request,16*1024);
       const result = await transaction(async client => {
-        if (kind !== "commit") await client.query("set transaction isolation level repeatable read");
+        if (kind !== "commit") await setRepeatableRead(client);
         const current = await requireSession(request,client);
         if (kind !== "result") assertCsrf(request,current);
         if (kind === "result") return { report: await roomDeleteResult(client,new URL(request.url).searchParams.get("requestId") ?? "",current) };

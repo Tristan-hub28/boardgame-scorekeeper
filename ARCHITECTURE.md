@@ -1,6 +1,6 @@
 # 同桌：模块职责与开发导航
 
-当前为渐进式模块化第二阶段，以 `f96151b` 为验收基准。变更与验证见 [第二阶段记录](docs/refactor-phase2.md)，历史见 [第一阶段记录](docs/refactor-phase1.md)。账户隔离、多游戏存储、小程序和服务器迁移尚未实现。
+当前为渐进式模块化第三阶段，完整包含 `f96151b` 和 `aa85640`。本阶段变更见 [第三阶段记录](docs/refactor-phase3.md)；此前记录见 [第二阶段](docs/refactor-phase2.md)与[第一阶段](docs/refactor-phase1.md)。账户隔离、多游戏存储、小程序和服务器迁移尚未实现。
 
 ## 先定位，再按影响范围阅读
 
@@ -30,8 +30,15 @@
 | 共享值校验 / 玩家 | `src/shared/validation.ts`、`src/shared/model/player.ts` | UUID、规范化比较、对象字段检查；保留 BackupError 历史类名和消息。玩家档案不是账户身份。 |
 | 旧快照操作 | `src/domain/{types,store}.ts` | Database 是现有全局线协议；创建房间、名单/配置、保存/修订/撤销仍在 store。rules/solo/rankings 转发保皇核心。 |
 | 兼容入口 | `src/data/{storage,backup}.ts`、`src/domain/import-plan.ts` | 转发新实现和同一错误类，供现有工具/测试使用。禁止在兼容入口增加第二份逻辑。 |
-| 服务端边界 | `server/{http,import-http,room-http}.ts`、`errors.ts`、`read-json.ts` | 运行时校验、来源/CSRF/会话复核及事务；共用 JSON 读取保留各路线限额。ApiError 独立后认证不再依赖业务命令。 |
-| 服务端业务 / SQL / 部署 | `server/{commands,import-service,room-management,database,import-database}.ts`、`netlify/functions/api.mts`、`supabase/migrations/` | 保留业务验证和数据访问；本阶段仅整理相关导入和类型，未改变 SQL、事务或部署配置。 |
+| 服务端通用路由 | `server/router.ts` | 唯一 API 路由表、未知路径 JSON 响应、可信客户端 IP 上下文；使用 Web Request/Response，不导入 Netlify 类型或平台 SDK。 |
+| 服务端 HTTP | `server/{http,import-http,room-http,read-json,errors}.ts` | 输入校验、会话与 CSRF 复核、响应/错误映射；在同一事务内再次复核会话。路由与业务按原错误语义处理。 |
+| 服务端业务 | `server/{auth,commands,write-service,import-service,room-management}.ts` | 认证/授权现状、保皇命令、并发版本和幂等、导入/删除确认与计划；依赖 PostgreSQL 函数但不直接写 SQL。未来身份和房间授权在 HTTP 会话复核与业务调用之间接入，尚未实现。 |
+| 环境配置 | `server/config.ts` | 延迟读取服务器环境变量；数据库 URL/TLS、访问密码、AUTH_SECRET 和 APP_ORIGIN 集中。继续使用既有错误消息和连接参数，不在模块导入时读取凭据。 |
+| PostgreSQL 连接与事务 | `server/postgres/{pool,transaction}.ts` | pg 连接池、BEGIN/COMMIT/ROLLBACK/释放连接、隔离级别和本地超时；不知晓游戏 UI 或 Netlify。 |
+| PostgreSQL 业务持久化 | `server/postgres/{scorekeeper,commands,auth,backup,import,rooms}.ts` | 各业务 SQL、快照映射、版本/幂等记录、导入审计及删房函数调用。每个函数使用调用方传入的 DbClient，服务层确定同一原子事务范围。 |
+| 服务端兼容入口 | `server/{database,backup,import-database}.ts` | 保留旧导出给现有测试和工具；新服务直接引用 postgres 模块，不在入口重复实现。 |
+| 部署适配 | `netlify/functions/api.mts`、`scripts/dev-api.ts` | Netlify 只传可信 context.ip 与原路径配置；本地 Node 入口只负责 IncomingMessage/Web Request 转换、体积限制及响应写回。二者复用 router；本地入口尚非生产部署方案。 |
+| SQL 版本 | `supabase/migrations/` | 现有版本化 schema、约束与数据库函数；本阶段未修改任何 migration。 |
 
 ## 依赖方向
 
@@ -43,7 +50,10 @@ main → App → useAppController → ApplicationApi（注入）
 rooms UI → 房间 DTO / RoomManagementApi / shared
 data-management UI → DataManagementApi / 导入 DTO / 备份校验 / shared
 data-management 纯校验/计划 → 共享类型 / shared 校验 / 保皇核心
-server → contracts + 数据管理纯校验/计划 + 保皇核心 + PostgreSQL
+Netlify / 本地 Node 适配 → server/router → HTTP handler → 服务端业务
+服务端业务 → contracts + 纯校验/计划 + 保皇核心 + server/postgres
+server/postgres → pg + PostgreSQL SQL / 现有 migration
+server/config → 服务器环境变量（仅按需读取）
 contracts → 仅类型（现有 Database → 保皇类型和玩家类型）
 baohuang core → 仅核心内部纯 TypeScript
 ```
@@ -64,7 +74,7 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 - 账户、房间归属、访问成员和历史参赛者应分开建模。未来在服务端 HTTP 认证与业务之间加入统一身份及房间授权上下文，数据库查询限定身份/成员范围并落实 RLS；前端隐藏按钮不能代替授权。
 - 现有共享密码、全局快照/玩家/模板及全局 revision 尚不支持账户隔离。邀请和房主/成员权限在正式账户阶段实现；退出房间不删除参赛历史，旧共享数据必须明确认领，不能自动归给新账户。
 - Web/小程序可共享保皇核心、契约及纯数据校验；网络、凭据、文件、临时存储和页面协调分别适配。更换认证要同步处理服务端会话、Cookie、CSRF 和授权，不能只换 UI。
-- 前端不依赖 Netlify SDK，HTTP 契约无平台类型。普通 Node 入口、重复路由适配、SQL 仓储边界及 Supabase 角色依赖留待服务端阶段；不提前建设多云基础设施。
+- 前端与服务端业务不依赖 Netlify SDK，HTTP 契约无平台类型。现有本地 Node 入口复用共用路由，但生产 Node 的 TLS、代理可信 IP、限流、部署监控与运维尚未设计。Supabase 角色、schema 和迁移工具仍需平台迁移前核查；不提前建设多云基础设施。
 - 数据库变化继续使用版本化 `supabase/migrations/`，不修改旧 migration。JSON 业务导出不替代数据库级备份；迁移前需隔离恢复演练、角色/RLS/触发器/序列与历史引用校验、统计对账和切换写入方案。
 
 ## 推荐检查与分层测试
@@ -77,9 +87,12 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 | 导入导出 | data-management、contracts/import/backup；写入再读 server/import-* | import、cloud-storage、browser-import；格式变化完整回归 |
 | 保皇规则、计分、排行 | baohuang/core、对应测试 | check:core、domain、baohuang-v2、rankings；类型/快照变化完整回归 |
 | 共享 UI、状态、接口 | 目标模块直接依赖及 App 接线 | 全部浏览器、完整回归、类型检查和构建 |
+| 路由或 Netlify 入口 | server/router、对应 handler、Netlify 适配；本地入口改动再看 scripts/dev-api | server-boundaries、netlify、server；影响输入/错误时加相关业务集成与浏览器 |
+| 会话、并发、幂等业务 | server/auth/write-service/import-service/room-management + 对应 postgres 文件 | server、server-db.integration、import、room-management；再按影响扩大 |
+| 数据库连接/事务/SQL | server/config、postgres/pool/transaction 和目标持久化文件；只有 SQL 或映射变更才读 migration | server-boundaries、相关隔离数据库测试；SQL/权限语义变化需隔离的原生 PostgreSQL 验证 |
 
 小范围示例：`pnpm exec tsx --test tests/cloud-storage.test.ts tests/api-boundaries.test.ts`。不要为小改动连接真实数据库。
 
 正式发布前必须执行：`pnpm test`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
 
-数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于真实服务器部署验证。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续阶段、合并、推送、生产数据库操作及部署仍需另行确认。
+数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于原生 PostgreSQL 部署验证。本阶段仅迁移现有 SQL/事务代码，66 种查询表达式与基准一致；未来若改变 SQL、事务或权限语义，必须在隔离的原生 PostgreSQL 测试，不能用生产数据库。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续阶段、合并、推送、生产数据库操作及部署仍需另行确认。

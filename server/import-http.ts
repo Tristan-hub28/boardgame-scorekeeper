@@ -1,7 +1,7 @@
 import { readJsonRequest } from "./read-json";
 import { assertCsrf, requireSession } from "./auth";
 import { ApiError } from "./errors";
-import { transaction } from "./database";
+import { transaction, setRepeatableRead } from "./postgres/transaction";
 import { handleError } from "./http";
 import { commitImport, importResult, prepareImport, previewImport } from "./import-service";
 import { BACKUP_LIMITS, BackupError } from "../src/modules/data-management/backup";
@@ -18,7 +18,7 @@ export function importHandler(kind: "preview" | "prepare" | "commit" | "result")
       if (kind !== "result") assertCsrf(request,session);
       const input = kind === "result" ? null : await readImportRequest(request);
       const result = await transaction(async client => {
-        if (kind !== "commit") await client.query("set transaction isolation level repeatable read");
+        if (kind !== "commit") await setRepeatableRead(client);
         const currentSession = await requireSession(request,client);
         if (kind === "result") return { report: await importResult(client,new URL(request.url).searchParams.get("requestId") ?? "",currentSession) };
         if (kind === "preview") return previewImport(client,input);

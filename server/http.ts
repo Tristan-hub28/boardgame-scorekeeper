@@ -1,13 +1,15 @@
-import type { Session as SessionResponse, LogoutResponse, CommandResult, ErrorBody } from "../src/contracts/api";
-import { createHash } from "node:crypto";
+import type { Session as SessionResponse, LogoutResponse, ErrorBody } from "../src/contracts/api";
 import { assertCsrf, assertOrigin, clearSessionCookie, login, requireSession, revokeSession, sessionCookie } from "./auth";
 import { ApiError } from "./errors";
-import { applyCommand } from "./commands";
+import { executeCommand } from "./write-service";
+export { executeCommand } from "./write-service";
+export type { WriteCommandRequest } from "./write-service";
 import type { Command } from "../src/contracts/api";
-import { loadDatabase, saveChanges, transaction, type DbClient } from "./database";
+import { loadDatabase } from "./postgres/scorekeeper";
+import { transaction } from "./postgres/transaction";
 import { rankPlayers, type RankingKind } from "../src/domain/rankings";
 import { statistics } from "../src/domain/store";
-import { loadBackup } from "./backup";
+import { loadBackup } from "./postgres/backup";
 
 const headers = { "Cache-Control": "no-store", "Content-Type": "application/json; charset=utf-8", "X-Content-Type-Options": "nosniff" };
 const json = (body: unknown, status = 200, extra?: Record<string, string>): Response =>
@@ -126,36 +128,6 @@ export async function handleCommand(request: Request): Promise<Response> {
     });
     return json(result);
   } catch (error) { return handleError(error); }
-}
-
-export interface WriteCommandRequest { requestId: string; expectedRevision: number; command: Command; }
-export async function executeCommand(client: DbClient, input: WriteCommandRequest): Promise<CommandResult> {
-  const { requestId, expectedRevision, command } = input;
-  const requestHash = createHash("sha256").update(JSON.stringify({ expectedRevision, ...command })).digest("hex");
-  const state = await client.query("select revision from public.scorekeeper_state where id=true for update");
-  const currentRevision = Number(state.rows[0].revision);
-  const previous = await client.query("select request_hash, result_data from public.write_requests where request_id=$1", [requestId]);
-  if (previous.rows.length) {
-    if (previous.rows[0].request_hash !== requestHash)
-      throw new ApiError(409, "请求 ID 已被用于另一项操作", "REQUEST_ID_REUSED");
-    return { ...previous.rows[0].result_data, replayed: true };
-  }
-  if (expectedRevision !== currentRevision)
-    throw new ApiError(409, "数据已在其他设备更新，请刷新最新数据后重试", "STALE_VERSION");
-  const before = await loadDatabase(client);
-  const after = structuredClone(before);
-  const output = applyCommand(after, command);
-  await saveChanges(client, before, after);
-  const committedRevision = currentRevision + 1;
-  await client.query("update public.scorekeeper_state set revision=$1, updated_at=now() where id=true", [committedRevision]);
-  const response = { revision: committedRevision, ...output };
-  await client.query(
-    `insert into public.write_requests
-     (request_id, request_hash, action, expected_revision, committed_revision, result_data)
-     values($1,$2,$3,$4,$5,$6)`,
-    [requestId, requestHash, command.action, expectedRevision, committedRevision, response],
-  );
-  return response;
 }
 
 export async function handleLeaderboard(request: Request): Promise<Response> {
