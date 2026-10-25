@@ -1,6 +1,6 @@
 # 同桌：模块职责与开发导航
 
-当前为渐进式模块化第三阶段，完整包含 `f96151b` 和 `aa85640`。本阶段变更见 [第三阶段记录](docs/refactor-phase3.md)；此前记录见 [第二阶段](docs/refactor-phase2.md)与[第一阶段](docs/refactor-phase1.md)。账户隔离、多游戏存储、小程序和服务器迁移尚未实现。
+三阶段模块化重构已在 `f96151b → aa85640 → 4f7ea03` 完成；本轮记录见 [CHANGELOG.md](CHANGELOG.md) 和各[阶段报告](docs/refactor-phase3.md)。下一项[游戏分类 UI 实施方案](docs/game-catalog-ui-plan.md)已拟定，尚未修改 UI。账户隔离、多游戏计分、小程序和服务器迁移尚未实现。
 
 ## 先定位，再按影响范围阅读
 
@@ -17,7 +17,7 @@
 | 应用组合 | `src/app/App.tsx` | 创建稳定的 CloudStore，组合导航、页面、弹窗和模块回调；保留展示选择和游戏接入。 |
 | 应用状态协调 | `src/app/useAppController.ts` | 会话恢复、快照、写入/刷新互斥、过期、409 冲突、同请求重试、导航及导入/删除锁。依赖注入的 ApplicationApi、Web 下载和待确认删除恢复，不实现计分。状态仍随 App 挂载，未引入全局 store。 |
 | 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、状态和重试展示，通过回调连接 controller；不访问数据库。 |
-| 游戏目录 | `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx` | 分类及已实现游戏元信息；保留只读类型字段。元信息注册不会自动启用存储或玩法。 |
+| 游戏目录 | `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx` | 四个分类名称及当前仅保皇可玩的元信息；现有房间表单只读展示可玩游戏类型。分类页面和预告卡片尚未实现，入口与预告状态见 UI 方案。 |
 | 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。本阶段未修改。 |
 | 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
 | 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
@@ -62,6 +62,14 @@ baohuang core → 仅核心内部纯 TypeScript
 
 controller 是 Web 协调器，不是小程序可直接复用的状态库。保留原 hook 顺序、稳定的 onLock setter、busy ref、刷新序号及 pending 请求，避免改变导航、表单、弹窗和确认流程。接口注入支持测试替身或其他客户端；目前只实现 Web CloudStore。
 
+## 下一项：游戏分类 UI 的最小检查范围
+
+先读 `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx`，再读 `src/app/App.tsx`、`src/app/useAppController.ts` 的导航片段、`src/games/baohuang/ui/RoomPage.tsx` 的返回按钮及 `src/styles.css` 的卡片/响应式规则。完整交互和预计文件清单见 [游戏分类 UI 方案](docs/game-catalog-ui-plan.md)。
+
+现有 `home` 是保皇首页，左侧文案为“概览”；计划中的“房间”分类入口与保皇首页要分清。保皇卡片只导航到现有保皇页面；预告游戏不得进入 `GameTypeField` 的可玩注册、创建房间命令、Database、SQL 或积分统计。新游戏真正开发时再建立其规则和数据模块。当前三项浏览器套件有旧首页/“概览”定位，导航变更时按方案更新并完整回归。
+
+原生 PostgreSQL 的隔离环境、API、事务、权限、登录、积分、历史及备份恢复验证步骤见[兼容性测试计划](docs/native-postgres-compatibility-plan.md)。计划尚未执行；当前 PGlite 结果不能替代原生数据库验收。
+
 ## 不变约束与未来接入点
 
 - 新保皇局规则 2；缺少 ruleVersion 的旧快照按规则 1。历史编辑沿用当局名单、规则和方案；自动分、手动改分原因、撤销含义不变。
@@ -90,6 +98,7 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 | 路由或 Netlify 入口 | server/router、对应 handler、Netlify 适配；本地入口改动再看 scripts/dev-api | server-boundaries、netlify、server；影响输入/错误时加相关业务集成与浏览器 |
 | 会话、并发、幂等业务 | server/auth/write-service/import-service/room-management + 对应 postgres 文件 | server、server-db.integration、import、room-management；再按影响扩大 |
 | 数据库连接/事务/SQL | server/config、postgres/pool/transaction 和目标持久化文件；只有 SQL 或映射变更才读 migration | server-boundaries、相关隔离数据库测试；SQL/权限语义变化需隔离的原生 PostgreSQL 验证 |
+| 游戏分类/预告页面 | game-catalog、App 导航片段、保皇首页接线、catalog 专用样式 | 分类交互浏览器测试；再运行三个现有浏览器套件、完整回归、类型检查及构建 |
 
 小范围示例：`pnpm exec tsx --test tests/cloud-storage.test.ts tests/api-boundaries.test.ts`。不要为小改动连接真实数据库。
 
