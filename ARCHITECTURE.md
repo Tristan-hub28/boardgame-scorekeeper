@@ -105,4 +105,4 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 
 正式发布前必须执行：`pnpm test`、`pnpm test:browser:catalog`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
 
-数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于原生 PostgreSQL 部署验证。本阶段仅迁移现有 SQL/事务代码，66 种查询表达式与基准一致；未来若改变 SQL、事务或权限语义，必须在隔离的原生 PostgreSQL 测试，不能用生产数据库。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续阶段、合并、推送、生产数据库操作及部署仍需另行确认。
+数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于原生 PostgreSQL 部署验证。本阶段仅迁移现有 SQL/事务代码，66 种查询表达式与基准一致；未来若改变 SQL、事务或权限语义，必须在隔离的原生 PostgreSQL 测试，不能用生产数据库。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续数据库变更和新功能发布应分别验证并取得授权。
