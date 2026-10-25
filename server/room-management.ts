@@ -1,18 +1,12 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
 import type { Session } from "./auth";
-import { ApiError } from "./commands";
+import { ApiError } from "./errors";
 import { loadDatabase, type DbClient } from "./database";
-import { canonical, isUuid, object } from "../src/data/backup";
+import { canonical, isUuid, object } from "../src/shared/validation";
 import { statistics } from "../src/domain/store";
 
-export interface DeleteRoomInput { roomId: string; confirmedName: string; confirmationCode?: string; expectedRevision: number; requestId: string; token: string; }
-export interface DeleteRoomReport { requestId: string; roomId: string; revision: number; replayed?: boolean;
-  counts: { rounds: number; revoked: number; memberships: number; configs: number; revisions: number; participants: number }; }
-export interface DeleteRoomPreview {
-  roomId: string; name: string; revision: number; token: string; expiresAt: string;
-  counts: DeleteRoomReport["counts"]; players: number;
-  pointChanges: { playerId: string; name: string; before: number; after: number; playedBefore: number; playedAfter: number }[];
-}
+import type { DeleteRoomInput, DeleteRoomReport, DeleteRoomPreview } from "../src/contracts/rooms";
+export type { DeleteRoomInput, DeleteRoomReport, DeleteRoomPreview } from "../src/contracts/rooms";
 const hash = (s: string) => createHash("sha256").update(s).digest("hex");
 function mac(raw: string) {
   const secret = process.env.AUTH_SECRET;

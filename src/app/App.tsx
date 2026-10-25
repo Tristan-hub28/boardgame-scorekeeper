@@ -2,16 +2,14 @@ import { LoginGate } from "../modules/auth/LoginGate";
 import { RoomPage } from "../games/baohuang/ui/RoomPage";
 import { statistics } from "../games/baohuang/core/statistics";
 import { statusNames } from "../modules/rooms/presentation";
-import { useCallback, useEffect, useRef, useState, type ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type {
-  Database,
-  Player,
   Room,
   Round,
-  Scheme,
 } from "../domain/types";
-import { emptyDatabase, isUsed } from "../domain/store";
-import { CloudError, CloudStore } from "../data/storage";
+import { isUsed } from "../domain/store";
+import { CloudStore } from "../data/cloud-store";
+import { useAppController } from "./useAppController";
 import { Avatar, Empty, Modal, Score, timeLabel, Metric, NameForm } from "../shared/ui";
 import { HistoryList } from "../games/baohuang/ui/HistoryList";
 import { Leaderboard } from "../games/baohuang/ui/Leaderboard";
@@ -19,169 +17,19 @@ import { RoomForm, MembersForm, SettingsForm } from "../games/baohuang/ui/RoomFo
 import { SchemeEditor } from "../games/baohuang/ui/SchemeEditor";
 import { RoundEditor } from "../games/baohuang/ui/RoundEditor";
 import { RankingsPage } from "../games/baohuang/ui/RankingsPage";
-import { DataManagement } from "../components/DataManagement";
-import { pendingRoomDelete, RoomDeleteDialog, RoomRename } from "../components/RoomManagement";
+import { DataManagement } from "../modules/data-management/DataManagement";
+import { RoomDeleteDialog, RoomRename } from "../modules/rooms/RoomManagement";
+import { RoomCard } from "../modules/rooms/RoomCard";
+import { baohuangMetadata } from "../games/baohuang/metadata";
 
-type Page =
-  | { kind: "home" | "players" | "history" | "rankings" | "settings" | "archived" }
-  | { kind: "room" | "profile"; id: string };
-type Dialog =
-  | { kind: "create" | "scheme" }
-  | { kind: "player"; player?: Player }
-  | { kind: "round"; roomId: string; round?: Round }
-  | { kind: "members" | "settings" | "end"; roomId: string }
-  | { kind: "revoke"; round: Round };
-function download(name: string, content: string) {
-  const url = URL.createObjectURL(
-    new Blob([content], { type: "application/json" }),
-  );
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = name;
-  a.click();
-  setTimeout(() => URL.revokeObjectURL(url), 1000);
-}
 export default function App() {
   const [api] = useState(() => new CloudStore());
-  const [db, setDb] = useState(emptyDatabase);
-  const [auth, setAuth] = useState<"checking" | "login" | "ready" | "error">("checking");
-  const [authMessage, setAuthMessage] = useState("");
-  const [busy, setBusy] = useState(false);
-  const [refreshing, setRefreshing] = useState(false);
-  const [hasPending, setHasPending] = useState(false);
-  const busyRef = useRef(false);
-  const refreshSequence = useRef(0);
-  const pendingRef = useRef<{ action: string; payload: Record<string, unknown>; expectedRevision: number; requestId: string; success: string } | null>(null);
-  const [page, setPage] = useState<Page>({ kind: "home" });
-  const [dialog, setDialog] = useState<Dialog | null>(null);
-  const [message, setMessage] = useState("");
-  const [stale, setStale] = useState(false);
-  const [allPlayers, setAllPlayers] = useState(false);
-  const [showHistory, setShowHistory] = useState(false);
-  const [importLocked, setImportLocked] = useState(false);
-  const [deletingRoom,setDeletingRoom] = useState<string | undefined>(() => pendingRoomDelete()?.roomId);
-  const close = useCallback(() => { if (!busyRef.current) setDialog(null); }, []);
-  useEffect(() => {
-    let cancelled = false;
-    (async () => {
-      try {
-        await api.session();
-        const latest = await api.load();
-        if (!cancelled) { setDb(latest); setAuth("ready"); }
-      } catch (error) {
-        if (cancelled) return;
-        if (error instanceof CloudError && error.status === 401) {
-          setAuth("login");
-        } else {
-          setAuthMessage((error as Error).message);
-          setAuth("error");
-        }
-      }
-    })();
-    return () => { cancelled = true; };
-  }, [api]);
-
-  function expired(message = "登录已过期，请重新输入内测密码。") {
-    pendingRef.current = null;
-    setHasPending(false);
-    setDb(emptyDatabase());
-    setDialog(null);
-    setAuthMessage(message);
-    setAuth("login");
-  }
-
-  async function refresh(): Promise<boolean> {
-    if (busyRef.current) return false;
-    const sequence = ++refreshSequence.current;
-    setRefreshing(true);
-    try {
-      const latest = await api.load();
-      if (sequence === refreshSequence.current) {
-        setDb(latest);
-        setStale(false);
-        setDialog(null);
-        setMessage("已读取云端最新数据");
-      }
-      return true;
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) expired();
-      else setMessage((error as Error).message);
-      return false;
-    } finally {
-      if (sequence === refreshSequence.current) setRefreshing(false);
-    }
-  }
-
-  async function commitWrite(pending: NonNullable<typeof pendingRef.current>): Promise<{ ok: boolean; entityId?: string }> {
-    if (busyRef.current) return { ok: false };
-    busyRef.current = true;
-    setBusy(true);
-    let result: { revision: number; entityId?: string };
-    try {
-      result = await api.command(pending.action, pending.payload, pending.expectedRevision, pending.requestId);
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) expired();
-      else if (error instanceof CloudError && error.status === 409) {
-        pendingRef.current = null;
-        setHasPending(false);
-        setStale(true);
-        setDialog(null);
-        setMessage("云端数据已在其他设备修改。请刷新最新数据后重新操作，当前修改没有覆盖别人记录。");
-      } else if (error instanceof CloudError && (error.status === 0 || error.status >= 500)) {
-        pendingRef.current = pending;
-        setHasPending(true);
-        setMessage("无法确认本次保存结果。请检查网络后点击“重试同一请求”，避免重复记分。");
-      } else {
-        pendingRef.current = null;
-        setHasPending(false);
-        setMessage((error as Error).message);
-      }
-      busyRef.current = false;
-      setBusy(false);
-      return { ok: false };
-    }
-    pendingRef.current = null;
-    setHasPending(false);
-    try {
-      const latest = await api.load();
-      setDb(latest);
-      setStale(false);
-      setMessage(pending.success);
-      return { ok: true, entityId: result.entityId };
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) expired();
-      else {
-        setStale(true);
-        setMessage("操作已提交，但读取最新云端数据失败。请刷新后继续。");
-      }
-      return { ok: false };
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-
-  async function act(action: string, payload: Record<string, unknown>,
-    success = "已保存到云端"): Promise<{ ok: boolean; entityId?: string }> {
-    if (stale || refreshing) { setMessage("请先刷新云端数据，再继续操作。"); return { ok: false }; }
-    if (pendingRef.current) { setMessage("请先重试上次未确认的保存请求。"); return { ok: false }; }
-    const pending = { action, payload, expectedRevision: db.revision,
-      requestId: crypto.randomUUID(), success };
-    return commitWrite(pending);
-  }
-
-  async function quickAdd(name: string): Promise<string | undefined> {
-    const result = await act("player.add", { name });
-    return result.ok ? result.entityId : undefined;
-  }
-  function go(next: Page) {
-    if (importLocked) return;
-    setPage(next);
-    setShowHistory(false);
-    setAllPlayers(false);
-    window.scrollTo(0, 0);
-    if (next.kind === "room") void refresh();
-  }
+  const {
+    db, auth, authMessage, busy, refreshing, hasPending, page, setPage, dialog, setDialog,
+    message, setMessage, stale, allPlayers, setAllPlayers, showHistory, setShowHistory,
+    importLocked, setImportLocked, deletingRoom, setDeletingRoom, close, expired, refresh,
+    act, quickAdd, go, backup, signOut, signIn, retrySession, retryPending,
+  } = useAppController(api);
   const playerName = (id: string) =>
     db.players.find((p) => p.id === id)?.name ?? "未知玩家";
   const roomRounds = (id: string) => db.rounds.filter((r) => r.roomId === id);
@@ -202,69 +50,6 @@ export default function App() {
     { kind: "history", label: "历史战绩", icon: "◷" },
     { kind: "settings", label: "设置", icon: "⚙" },
   ] as const;
-  async function backup() {
-    try {
-      const content = await api.exportData();
-      download(`同桌云端备份-${new Date().toISOString().slice(0, 10)}.json`, content);
-      setMessage("云端数据已导出，请妥善保存。");
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) expired();
-      else setMessage((error as Error).message);
-    }
-  }
-  async function signOut() {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    try {
-      await api.logout();
-      pendingRef.current = null;
-      setHasPending(false);
-      setDb(emptyDatabase());
-      setDialog(null);
-      setPage({ kind: "home" });
-      setAuthMessage("已退出登录。");
-      setAuth("login");
-    } catch (error) {
-      if (error instanceof CloudError && error.status === 401) expired();
-      else setMessage((error as Error).message);
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-  async function signIn(password: string) {
-    if (busyRef.current) return;
-    busyRef.current = true;
-    setBusy(true);
-    setAuthMessage("");
-    try {
-      await api.login(password);
-      const latest = await api.load();
-      setDb(latest);
-      setAuth("ready");
-      setMessage("");
-    } catch (error) {
-      setAuthMessage((error as Error).message);
-      setAuth(error instanceof CloudError && error.status !== 401 && error.status !== 429 ? "error" : "login");
-    } finally {
-      busyRef.current = false;
-      setBusy(false);
-    }
-  }
-  async function retrySession() {
-    setAuth("checking");
-    setAuthMessage("");
-    try {
-      await api.session();
-      const latest = await api.load();
-      setDb(latest);
-      setAuth("ready");
-    } catch (error) {
-      setAuthMessage((error as Error).message);
-      setAuth(error instanceof CloudError && error.status === 401 ? "login" : "error");
-    }
-  }
   const latestSchemes = db.schemes.filter(
     (s) =>
       !db.schemes.some(
@@ -282,29 +67,9 @@ export default function App() {
   function roomCard(r: Room) {
     const count = roomRounds(r.id).filter((r) => !r.revokedAt).length;
     return (
-      <button
-        className="room-card"
-        key={r.id}
-        onClick={() => go({ kind: "room", id: r.id })}
-      >
-        <div className="section-title">
-          <span className="game-symbol">♠</span>
-          <span className={`status ${r.status}`}>{r.archivedAt ? "已归档 · " : ""}{statusNames[r.status]}</span>
-        </div>
-        <h3>{r.name}</h3>
-        <p>
-          五人保皇 <span>·</span> {count} 局已完成
-        </p>
-        <div className="room-card-bottom">
-          <div className="avatar-stack">
-            {r.currentPlayerIds.map((id, i) => (
-              <Avatar key={id} name={playerName(id)} index={i} />
-            ))}
-          </div>
-          <span className="arrow">↗</span>
-        </div>
-        <small>{timeLabel(r.createdAt)}</small>
-      </button>
+      <RoomCard key={r.id} room={r} gameName={baohuangMetadata.name} symbol="♠"
+        completedRounds={count} players={r.currentPlayerIds.map(id => ({ id, name: playerName(id) }))}
+        onOpen={() => go({ kind: "room", id: r.id })} />
     );
   }
   const history = (rounds: Round[]) => (
@@ -526,16 +291,7 @@ export default function App() {
         {message && (
           <div className="toast" role="status">
             <span>{message}</span>
-            {hasPending && <button onClick={() => {
-              if (!pendingRef.current) return;
-              const action = pendingRef.current.action;
-              void commitWrite(pendingRef.current).then((result) => {
-                if (!result.ok) return;
-                setDialog(null);
-                if (action === "room.create" && result.entityId)
-                  go({ kind: "room", id: result.entityId });
-              });
-            }}>重试同一请求</button>}
+            {hasPending && <button onClick={retryPending}>重试同一请求</button>}
             <button aria-label="关闭提示" onClick={() => setMessage("")}>
               ×
             </button>

@@ -1,10 +1,10 @@
 import { assertCsrf, requireSession } from "./auth";
-import { ApiError } from "./commands";
+import { ApiError } from "./errors";
 import { transaction } from "./database";
 import { handleError } from "./http";
-import { BackupError, object } from "../src/data/backup";
+import { BackupError, object } from "../src/shared/validation";
 import { deleteRoom, previewRoomDelete, roomDeleteResult } from "./room-management";
-import { readImportRequest } from "./import-http";
+import { readJsonRequest } from "./read-json";
 
 export function roomDeleteHandler(kind: "preview" | "commit" | "result") {
   return async (request: Request): Promise<Response> => {
@@ -12,7 +12,7 @@ export function roomDeleteHandler(kind: "preview" | "commit" | "result") {
       if (request.method !== (kind === "result" ? "GET" : "POST")) throw new ApiError(405,"请求方式无效");
       const session = await requireSession(request);
       if (kind !== "result") assertCsrf(request,session);
-      const input = kind === "result" ? null : await readImportRequest(request,16*1024);
+      const input = kind === "result" ? null : await readJsonRequest(request,16*1024);
       const result = await transaction(async client => {
         if (kind !== "commit") await client.query("set transaction isolation level repeatable read");
         const current = await requireSession(request,client);

@@ -1,6 +1,9 @@
+import type { Session as SessionResponse, LogoutResponse, CommandResult, ErrorBody } from "../src/contracts/api";
 import { createHash } from "node:crypto";
 import { assertCsrf, assertOrigin, clearSessionCookie, login, requireSession, revokeSession, sessionCookie } from "./auth";
-import { ApiError, applyCommand, type Command } from "./commands";
+import { ApiError } from "./errors";
+import { applyCommand } from "./commands";
+import type { Command } from "../src/contracts/api";
 import { loadDatabase, saveChanges, transaction, type DbClient } from "./database";
 import { rankPlayers, type RankingKind } from "../src/domain/rankings";
 import { statistics } from "../src/domain/store";
@@ -35,7 +38,7 @@ async function body(request: Request): Promise<Record<string, unknown>> {
   } catch { throw new ApiError(400, "JSON 格式无效"); }
 }
 export function handleError(error: unknown): Response {
-  if (error instanceof ApiError) return json({ error: error.code, message: error.message }, error.status);
+  if (error instanceof ApiError) return json({ error: error.code, message: error.message } satisfies ErrorBody, error.status);
   if (error && typeof error === "object" && "code" in error) {
     if (error.code === "23505") return json({ error: "CONFLICT", message: "数据已发生变化，请刷新后重试" }, 409);
     if (error.code === "23503" || error.code === "23514" || error.code === "P0001")
@@ -59,7 +62,7 @@ export async function handleLogin(request: Request, clientIp?: string): Promise<
     const result = await login(request, data.password, clientIp);
     if (!result.ok) return json({ error: result.limited ? "RATE_LIMITED" : "WRONG_PASSWORD",
       message: result.limited ? "尝试过多，请 15 分钟后重试" : "访问密码错误" }, result.limited ? 429 : 401);
-    return json({ authenticated: true, csrfToken: result.csrfToken, expiresAt: result.expiresAt }, 200,
+    return json({ authenticated: true, csrfToken: result.csrfToken, expiresAt: result.expiresAt } satisfies SessionResponse, 200,
       { "Set-Cookie": sessionCookie(result.token) });
   } catch (error) { return handleError(error); }
 }
@@ -68,7 +71,7 @@ export async function handleSession(request: Request): Promise<Response> {
   try {
     allowed("GET", request);
     const session = await requireSession(request);
-    return json({ authenticated: true, csrfToken: session.csrfToken, expiresAt: session.expiresAt });
+    return json({ authenticated: true, csrfToken: session.csrfToken, expiresAt: session.expiresAt } satisfies SessionResponse);
   } catch (error) { return handleError(error); }
 }
 
@@ -84,7 +87,7 @@ export async function handleLogout(request: Request): Promise<Response> {
       assertCsrf(request, session);
       await revokeSession(client, session);
     });
-    return json({ authenticated: false }, 200, { "Set-Cookie": clearSessionCookie() });
+    return json({ authenticated: false } satisfies LogoutResponse, 200, { "Set-Cookie": clearSessionCookie() });
   } catch (error) { return handleError(error); }
 }
 
@@ -126,9 +129,7 @@ export async function handleCommand(request: Request): Promise<Response> {
 }
 
 export interface WriteCommandRequest { requestId: string; expectedRevision: number; command: Command; }
-export async function executeCommand(client: DbClient, input: WriteCommandRequest): Promise<
-  { revision: number; entityId?: string; replayed?: boolean }
-> {
+export async function executeCommand(client: DbClient, input: WriteCommandRequest): Promise<CommandResult> {
   const { requestId, expectedRevision, command } = input;
   const requestHash = createHash("sha256").update(JSON.stringify({ expectedRevision, ...command })).digest("hex");
   const state = await client.query("select revision from public.scorekeeper_state where id=true for update");

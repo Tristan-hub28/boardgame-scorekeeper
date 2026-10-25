@@ -4,9 +4,8 @@ import { validateScheme } from "../src/domain/rules";
 import { validateDatabase } from "../src/data/validation";
 import type { Database, Mode, Scheme } from "../src/domain/types";
 
-export class ApiError extends Error {
-  constructor(public status: number, message: string, public code = "BAD_REQUEST") { super(message); }
-}
+import { ApiError } from "./errors";
+export { ApiError } from "./errors";
 
 const object = (value: unknown): Record<string, unknown> => {
   if (!value || typeof value !== "object" || Array.isArray(value)) throw new ApiError(400, "请求数据格式无效");
@@ -63,7 +62,8 @@ function appendScheme(db: Database, raw: unknown): Scheme {
   return scheme;
 }
 
-export interface Command { action: string; payload: Record<string, unknown>; }
+export type { Command } from "../src/contracts/api";
+import type { Command } from "../src/contracts/api";
 export function applyCommand(db: Database, command: Command): { entityId?: string } {
   const p = object(command.payload);
   let entityId: string | undefined;

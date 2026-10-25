@@ -1,77 +1,85 @@
 # 同桌：模块职责与开发导航
 
-当前处于渐进式模块化第一阶段。重构基准、实际文件清单和验证记录见 [第一阶段记录](docs/refactor-phase1.md)。本文件描述实际代码，不表示账户、多游戏存储或小程序已经实现。
+当前为渐进式模块化第二阶段，以 `f96151b` 为验收基准。变更与验证见 [第二阶段记录](docs/refactor-phase2.md)，历史见 [第一阶段记录](docs/refactor-phase1.md)。账户隔离、多游戏存储、小程序和服务器迁移尚未实现。
 
 ## 先定位，再按影响范围阅读
 
 1. 从下表选择目标模块，只读入口、相关实现、直接依赖和对应测试。
-2. 修改公开类型或函数时，用 `rg` 查找导入方，再扩大检查；不要默认全文扫描整个仓库。
-3. 默认跳过 `node_modules`、`.pnpm-store`、`dist`、`backups`、`outputs`、`test-results` 和缓存。不要读取 `.env.local` 或真实备份来理解业务。
-4. 历史版本文档仅作背景，以当前实现及测试为准。修改模块边界时同步更新本文件。
+2. 修改公开类型或函数时，用 `rg` 查找导入方，再扩大检查；不要默认逐文件扫描仓库。
+3. 默认跳过 `node_modules`、`.pnpm-store`、`dist`、`backups`、`outputs`、`test-results` 和缓存。不要读取 `.env.local` 或真实备份理解业务；`outputs/` 不在本阶段范围内。
+4. 新代码直接引用下列真实模块。兼容入口仅转发，避免重复追踪；修改边界时更新本文。没有新改动或未决疑点时，不重复运行已经通过的检查。
 
 ## 实际模块与入口
 
 | 模块 | 入口 / 关键文件 | 职责与依赖 |
 | --- | --- | --- |
-| Web 启动 | `src/main.tsx` | 挂载 React，加载现有全局 CSS，导入应用组合层。 |
-| 应用组合 | `src/app/App.tsx` | 导航、弹窗、认证流程、云端快照、并发冲突及同请求重试；组合下列模块。本阶段保留原有状态生命周期，不移动认证或 API 机制。 |
-| 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、连接状态、错误与重试展示；通过回调调用应用，不访问数据库或服务端实现。 |
-| 游戏目录 | `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx` | 静态分类与已实现游戏元信息；保留原有只读游戏类型字段，没有新增分类选择页面。元信息来自游戏的 `metadata.ts`，不加载规则或 UI 注册器。 |
-| 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、积分、个人统计及排行；内部只相互依赖，不依赖 React、DOM、Node、HTTP、数据库或全局快照。 |
-| 保皇 Web UI | `src/games/baohuang/ui/` | `RoomPage`、录分、方案、房间配置、五人选择、历史和排行。依赖核心与通用 Web UI；部分表单仍使用旧快照类型和状态工具。 |
-| 房间展示 | `src/modules/rooms/presentation.ts` | 共享房间状态文案。归档、删除实现暂留 `src/components/RoomManagement.tsx`，由应用以插槽传入保皇房间页。 |
-| 通用 Web UI | `src/shared/ui/index.tsx` | Modal、Avatar、Score、Empty、Metric、NameForm、时间展示；允许 DOM，仅供 Web，不依赖游戏规则或服务端。 |
-| 基础玩家类型 | `src/shared/model/player.ts` | 原有玩家字段。玩家不是账户，不包含认证或授权语义。 |
-| 兼容与旧状态操作 | `src/domain/` | `types.ts` 保留现有 Database 线协议及类型兼容导出；`store.ts` 保留创建房间、保存/修订/撤销等操作。rules/solo/rankings 和 statistics 只转发到保皇核心，没有第二份算法。 |
-| 客户端数据 / 数据管理 | `src/data/`、`src/domain/import-plan.ts`、`src/components/DataManagement.tsx` | 现有 API、快照校验、备份和导入；第二阶段再整理。 |
-| 服务端 / 部署 / SQL | `server/`、`netlify/functions/api.mts`、`supabase/migrations/` | 本阶段不修改。服务端经兼容入口使用同一份保皇规则。 |
+| Web 启动 | `src/main.tsx` | 挂载 React、现有 CSS 和 App。 |
+| 应用组合 | `src/app/App.tsx` | 创建稳定的 CloudStore，组合导航、页面、弹窗和模块回调；保留展示选择和游戏接入。 |
+| 应用状态协调 | `src/app/useAppController.ts` | 会话恢复、快照、写入/刷新互斥、过期、409 冲突、同请求重试、导航及导入/删除锁。依赖注入的 ApplicationApi、Web 下载和待确认删除恢复，不实现计分。状态仍随 App 挂载，未引入全局 store。 |
+| 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、状态和重试展示，通过回调连接 controller；不访问数据库。 |
+| 游戏目录 | `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx` | 分类及已实现游戏元信息；保留只读类型字段。元信息注册不会自动启用存储或玩法。 |
+| 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。本阶段未修改。 |
+| 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
+| 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
+| 房间展示 / 恢复 | `src/modules/rooms/RoomCard.tsx`、`presentation.ts`、`pending-delete.ts` | RoomSummary 为名称、类型、状态、时间的展示投影；参与者是任意长度列表。删除待确认信息保留原 sessionStorage 键和校验。 |
+| 数据管理 | `src/modules/data-management/DataManagement.tsx`、`backup.ts`、`import-plan.ts` | UI 依赖 DataManagementApi；备份校验、版本引用、差异和恢复计划供前后端调用。纯校验/计划不依赖 UI、HTTP、数据库；当前格式仍是保皇全局快照。 |
+| 共享契约 | `src/contracts/{api,backup,import,rooms}.ts`、`client.ts` | 请求、响应、错误正文、备份类型，以及 ApplicationApi/DataManagementApi/RoomManagementApi 能力接口。只有类型，不依赖服务端、React、Fetch。 |
+| 应用 API 适配 | `src/data/cloud-store.ts` | 实现契约接口，维护现有 Cookie/CSRF、路径及 JSON；组合快照和备份校验。这里允许依赖业务校验，共用 HTTP 层不依赖业务。 |
+| 共用 HTTP / 错误 | `src/shared/api/http.ts`、`errors.ts` | 注入 Fetch，处理网络/JSON/HTTP 错误、同源 Cookie、no-store 和 401 通知；无 Netlify/Supabase/游戏依赖。 |
+| 通用 Web UI / 下载 | `src/shared/ui/index.tsx`、`src/shared/browser/download.ts` | Modal、Avatar 等及 JSON 下载；允许 DOM，仅用于 Web。 |
+| 共享值校验 / 玩家 | `src/shared/validation.ts`、`src/shared/model/player.ts` | UUID、规范化比较、对象字段检查；保留 BackupError 历史类名和消息。玩家档案不是账户身份。 |
+| 旧快照操作 | `src/domain/{types,store}.ts` | Database 是现有全局线协议；创建房间、名单/配置、保存/修订/撤销仍在 store。rules/solo/rankings 转发保皇核心。 |
+| 兼容入口 | `src/data/{storage,backup}.ts`、`src/domain/import-plan.ts` | 转发新实现和同一错误类，供现有工具/测试使用。禁止在兼容入口增加第二份逻辑。 |
+| 服务端边界 | `server/{http,import-http,room-http}.ts`、`errors.ts`、`read-json.ts` | 运行时校验、来源/CSRF/会话复核及事务；共用 JSON 读取保留各路线限额。ApiError 独立后认证不再依赖业务命令。 |
+| 服务端业务 / SQL / 部署 | `server/{commands,import-service,room-management,database,import-database}.ts`、`netlify/functions/api.mts`、`supabase/migrations/` | 保留业务验证和数据访问；本阶段仅整理相关导入和类型，未改变 SQL、事务或部署配置。 |
 
 ## 依赖方向
 
 ```text
-main → app → auth UI / catalog UI / baohuang UI / 房间与数据管理 UI
-                    catalog registry → baohuang metadata（纯数据）
-                    baohuang UI → baohuang core / shared Web UI
-                    baohuang RoomPage → 房间状态文案 + 应用传入的管理插槽
-server、数据校验、旧状态操作 → domain 兼容入口 → baohuang core
-baohuang core → 仅核心内部纯 TypeScript 模块
+main → App → useAppController → ApplicationApi（注入）
+         ├→ auth / catalog / baohuang / rooms / data-management UI
+         └→ CloudStore → JsonHttpClient → Fetch
+                  └→ 快照与备份校验 → 保皇核心
+rooms UI → 房间 DTO / RoomManagementApi / shared
+data-management UI → DataManagementApi / 导入 DTO / 备份校验 / shared
+data-management 纯校验/计划 → 共享类型 / shared 校验 / 保皇核心
+server → contracts + 数据管理纯校验/计划 + 保皇核心 + PostgreSQL
+contracts → 仅类型（现有 Database → 保皇类型和玩家类型）
+baohuang core → 仅核心内部纯 TypeScript
 ```
 
-业务核心禁止导入 React、浏览器存储、`fetch`、Node 模块、服务端、部署 SDK 或 UI。`core/tsconfig.json` 只提供 ES2022 类型环境，不包含 DOM 和 Node 全局类型；`pnpm check:core` 检查，生产构建也执行此检查。核心规则接收输入后返回结果；时间和 ID 生成仍在旧状态工具层，不进入核心。
+核心禁止依赖 React、DOM、存储、Fetch、Node、服务器或部署 SDK。`check:core` 和 `check:contracts` 分别只提供 ES2022 类型环境，不含 DOM/Node；生产构建也执行两项检查。不要建立混合前后端实现的总 barrel。
 
-游戏 UI 不持有会话或提交事务；房间页通过回调申请操作。状态仍由 App 管理，避免抽取时改变导航重置、网络重试、导入锁、表单及弹窗生命周期。`RoomRename` 的键和删除确认流程保持原样。
+controller 是 Web 协调器，不是小程序可直接复用的状态库。保留原 hook 顺序、稳定的 onLock setter、busy ref、刷新序号及 pending 请求，避免改变导航、表单、弹窗和确认流程。接口注入支持测试替身或其他客户端；目前只实现 Web CloudStore。
 
-不要通过保皇核心的公共入口导出 UI；不要建立包含前后端所有实现的总 barrel 文件。新调用者优先使用保皇核心入口，已有服务端与数据层可暂用兼容路径。
+## 不变约束与未来接入点
 
-## 保持不变的业务约束
+- 新保皇局规则 2；缺少 ruleVersion 的旧快照按规则 1。历史编辑沿用当局名单、规则和方案；自动分、手动改分原因、撤销含义不变。
+- 路径、方法、JSON 字段及顺序、状态码、错误消息、Cookie、CSRF、签名、限流、幂等和事务边界不变。共享类型不替代服务端运行时校验。
+- `WriteCommandRequest` 是内部执行参数（嵌套 command）；线上 `CommandRequest` 仍是平铺 action/payload，不可混用。ErrorBody 字段可选保留客户端兜底语义，服务端正常错误正文没有减少字段。
+- sessionStorage 的键、格式、长度限制，导入前备份要求、删除确认数字和错误类 instanceof 身份不变。
+- RoomSummary 仅为展示投影。其 gameType 字符串不代表现在允许创建新游戏。当前保皇 Room/Round/Scheme、Database、备份格式、SQL 约束和服务端删房统计的每局五条记录仍是保皇专属。
+- 后续新游戏分别拥有规则、结果结构、人数/角色/名次及 UI；共用房间只处理生命周期和授权。正式开发时再引入游戏判别联合、服务端分派、按房间/游戏查询和对应 migration，不让新游戏继承保皇模型，也不提前建立空插件框架。
+- ApplicationApi 的 session/login/logout 是认证替换入口，公开 Session 响应不是未来 User/Principal。玩家 ID、CSRF 令牌均不能充当账户 ID。
+- 账户、房间归属、访问成员和历史参赛者应分开建模。未来在服务端 HTTP 认证与业务之间加入统一身份及房间授权上下文，数据库查询限定身份/成员范围并落实 RLS；前端隐藏按钮不能代替授权。
+- 现有共享密码、全局快照/玩家/模板及全局 revision 尚不支持账户隔离。邀请和房主/成员权限在正式账户阶段实现；退出房间不删除参赛历史，旧共享数据必须明确认领，不能自动归给新账户。
+- Web/小程序可共享保皇核心、契约及纯数据校验；网络、凭据、文件、临时存储和页面协调分别适配。更换认证要同步处理服务端会话、Cookie、CSRF 和授权，不能只换 UI。
+- 前端不依赖 Netlify SDK，HTTP 契约无平台类型。普通 Node 入口、重复路由适配、SQL 仓储边界及 Supabase 角色依赖留待服务端阶段；不提前建设多云基础设施。
+- 数据库变化继续使用版本化 `supabase/migrations/`，不修改旧 migration。JSON 业务导出不替代数据库级备份；迁移前需隔离恢复演练、角色/RLS/触发器/序列与历史引用校验、统计对账和切换写入方案。
 
-- 新保皇局使用规则 2；缺少 `ruleVersion` 的旧快照按规则 1；历史编辑沿用当局规则、名单与方案。
-- 普通胜负 20 种组合、独保名次、标准/综合计分、两位小数、手动改分原因和撤销语义不变。
-- 类型移动不改变 JSON 字段、API 路径、请求、响应、身份机制、数据库结构或历史记录。
-- `core/types.ts` 中的 Room、Round、Scheme、GameType 等是**现有保皇类型**，不是未来所有游戏的公共模型。
-- `PlayerPicker` 仍是保皇五人选择器，故归入保皇 UI；不把五人限制下沉为通用房间约束。
-- 不通过模块化启用新游戏、分类页面或注册/邀请功能。
+## 推荐检查与分层测试
 
-## 后续扩展边界（尚未实施）
-
-- 新游戏在有真实实现时建立独立模块，拥有规则、类型、计分、验证、测试和 UI；加入元信息注册项不会自动启用存储或玩法。
-- 分类只负责导航元信息。不同游戏的参与人数、队伍、角色、名次和结果结构不能强制继承保皇类型；未来在应用组合层连接对应 UI 与服务端处理。
-- 账户身份、房间访问成员、对局实际参与者分别建模；旧共享数据须经过明确归属与认领，不能自动指派给新账户。
-- 私人数据和房间共享数据需要服务端授权、查询范围及真实生效的 RLS；现有全局快照和全局 revision 尚不支持账户隔离。
-- Web 与小程序共享纯核心、契约及测试向量；DOM、网络、凭据、文件和临时存储分别适配。本阶段不增加小程序运行时或新的认证接口实现。
-- 云迁移以普通 Node HTTP 适配、集中 PostgreSQL 访问和版本化 SQL 为边界。当前两个路由入口、分散 SQL、Supabase 角色初始化及 migration 元数据适配留到服务端阶段。
-- 不修改历史 migration；JSON 业务导出不替代数据库级备份。平台迁移需要隔离恢复演练、权限/触发器校验和切换期间写入方案。
-
-## 推荐测试范围
-
-| 修改范围 | 首先执行 | 何时扩大 |
+| 修改范围 | 优先检查 | 首先执行 |
 | --- | --- | --- |
-| 保皇核心、方案类型、统计 | `pnpm check:core`；`pnpm exec tsx --test tests/domain.test.ts tests/baohuang-v2.test.ts tests/rankings.test.ts` | 公开类型、校验或快照变化：完整单元/数据库回归与浏览器。 |
-| 登录 UI、游戏类型字段、保皇 UI | `pnpm test:browser`；相关领域测试 | 共享组件、App 状态、弹窗或导航变化：三个浏览器套件全部执行。 |
-| 房间管理 | `pnpm test:rooms`；`pnpm test:browser:rooms` | 涉及数据或公共组件时加主流程、导入及完整回归。 |
-| 导入导出 | `pnpm test:import`；`pnpm test:browser:import` | 快照、数据库映射或公共请求层变化：完整回归。 |
-| 公共 UI、兼容导出、入口 | `pnpm test`；三个浏览器套件；类型检查及构建 | 发布前必须全部执行。 |
+| 导航、会话、刷新、重试 | App/controller/client；网络相关再读 CloudStore/http | cloud-storage、api-boundaries；三个浏览器套件 |
+| API 契约 | 对应 contracts、CloudStore、对应 handler/service | check:contracts、类型检查、cloud-storage、api-boundaries；业务变化扩展集成测试 |
+| 房间列表、名称、删除 | modules/rooms、contracts/rooms；写入再读 server/room-* | room-management、browser-rooms；锁/导航变化加主流程和导入 |
+| 导入导出 | data-management、contracts/import/backup；写入再读 server/import-* | import、cloud-storage、browser-import；格式变化完整回归 |
+| 保皇规则、计分、排行 | baohuang/core、对应测试 | check:core、domain、baohuang-v2、rankings；类型/快照变化完整回归 |
+| 共享 UI、状态、接口 | 目标模块直接依赖及 App 接线 | 全部浏览器、完整回归、类型检查和构建 |
 
-发布前：`pnpm test`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
+小范围示例：`pnpm exec tsx --test tests/cloud-storage.test.ts tests/api-boundaries.test.ts`。不要为小改动连接真实数据库。
 
-测试数据库由 `tests/local-database.ts` 创建临时 PGlite 并加载 SQL，不连接生产；当前浏览器套件使用隔离 API/临时数据库。旧 `browser-smoke`、`browser-solo`、`browser-rankings` 依赖历史 localStorage 模式，不当作当前云端全量回归。生产发布、数据库迁移与第二阶段需单独确认。
+正式发布前必须执行：`pnpm test`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
+
+数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于真实服务器部署验证。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续阶段、合并、推送、生产数据库操作及部署仍需另行确认。

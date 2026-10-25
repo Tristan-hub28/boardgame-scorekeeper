@@ -34,7 +34,7 @@ try {
   const context = await browser.newContext({ viewport: { width: 1440,height: 1050 },locale:"zh-CN" });
   const page = await context.newPage(); const errors = [];
   page.on("pageerror",e => errors.push(e.message));
-  await context.route("**/api/**",async route => {
+  await context.route(`${origin}/api/**`,async route => {
     const req = route.request(), path = new URL(req.url()).pathname;
     const json = (data,status=200,headers={}) => route.fulfill({ status,contentType:"application/json",body:JSON.stringify(data),headers });
     if (path === "/api/auth/login") return json({ authenticated:true,...session },200,{ "Set-Cookie":"scorekeeper_session=import-test; Path=/; HttpOnly; SameSite=Strict" });

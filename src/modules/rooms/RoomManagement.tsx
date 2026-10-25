@@ -1,25 +1,11 @@
 import { useEffect, useRef, useState } from "react";
-import { CloudError, type CloudStore } from "../data/storage";
-import { isUuid } from "../data/backup";
-import type { Room } from "../domain/types";
-import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../../server/room-management";
-import { Modal } from "../shared/ui";
+import { CloudError } from "../../shared/api/errors";
+import type { RoomManagementApi } from "../../contracts/client";
+import { pendingKey, pendingRoomDelete, clearPending } from "./pending-delete";
+import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../../contracts/rooms";
+import { Modal } from "../../shared/ui";
 
-const pendingKey = "tongzhuo.pending-room-delete.v1";
-export function pendingRoomDelete(): DeleteRoomInput | undefined {
-  try {
-    const raw = sessionStorage.getItem(pendingKey);
-    if (!raw || raw.length > 16000) return;
-    const v = JSON.parse(raw);
-    if (isUuid(v?.roomId) && isUuid(v?.requestId) && typeof v.token === "string" && v.token.length <= 4096 &&
-      typeof v.confirmedName === "string" && v.confirmedName.length <= 100 &&
-      (v.confirmationCode === undefined || v.confirmationCode === "6") &&
-      Number.isSafeInteger(v.expectedRevision) && v.expectedRevision >= 0) return v;
-  } catch { /* No valid pending operation. */ }
-}
-function clearPending() { try { sessionStorage.removeItem(pendingKey); } catch { /* Result can still be queried by ID. */ } }
-
-export function RoomRename({ room,onSave }: { room: Room; onSave: (name: string) => Promise<boolean> }) {
+export function RoomRename({ room,onSave }: { room: { name: string }; onSave: (name: string) => Promise<boolean> }) {
   const [name,setName] = useState(room.name), [busy,setBusy] = useState(false);
   return <form className="room-rename" onSubmit={async e => { e.preventDefault(); if (busy) return; setBusy(true); try { await onSave(name); } finally { setBusy(false); } }}>
     <label>房间名称<input value={name} maxLength={100} disabled={busy} onChange={e => setName(e.target.value)} /></label>
@@ -28,7 +14,7 @@ export function RoomRename({ room,onSave }: { room: Room; onSave: (name: string)
 }
 
 export function RoomDeleteDialog({ api,roomId,onClose,onDeleted,onSessionExpired,onLock }: {
-  api: CloudStore; roomId: string; onClose: () => void; onDeleted: () => Promise<boolean>;
+  api: RoomManagementApi; roomId: string; onClose: () => void; onDeleted: () => Promise<boolean>;
   onSessionExpired: () => void; onLock: (value: boolean) => void;
 }) {
   const [preview,setPreview] = useState<DeleteRoomPreview>(), [code,setCode] = useState("");

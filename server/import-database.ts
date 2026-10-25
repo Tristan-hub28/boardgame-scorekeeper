@@ -1,6 +1,6 @@
 import type { DbClient } from "./database";
-import type { Backup } from "../src/data/backup";
-import { roundData, same } from "../src/data/backup";
+import type { Backup } from "../src/modules/data-management/backup";
+import { roundData, same } from "../src/modules/data-management/backup";
 import type { RoundData } from "../src/domain/types";
 
 // These table/column names are code constants, never supplied by a backup.

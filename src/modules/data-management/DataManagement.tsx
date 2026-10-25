@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
-import { BACKUP_LIMITS, canonical, isUuid, parseBackup } from "../data/backup";
-import { CloudError, CloudStore } from "../data/storage";
-import type { ImportChoice, ImportChoices, ImportItem, ImportPreview } from "../domain/import-plan";
-import type { CommitImportRequest, ImportReport, PreparedImport } from "../../server/import-service";
+import { BACKUP_LIMITS, canonical, isUuid, parseBackup } from "./backup";
+import { CloudError } from "../../shared/api/errors";
+import type { DataManagementApi } from "../../contracts/client";
+import { download } from "../../shared/browser/download";
+import type { ImportChoice, ImportChoices, ImportItem, ImportPreview } from "../../contracts/import";
+import type { CommitImportRequest, ImportReport, PreparedImport } from "../../contracts/import";
 
 const kindNames = { player: "玩家", scheme: "积分方案", room: "房间", membership: "成员版本", config: "配置版本", round: "对局" };
 const statusNames = { new: "新数据", duplicate: "完全重复", conflict: "内容冲突", suspected: "疑似重复" };
@@ -21,10 +23,6 @@ function recoverPending(): CommitImportRequest | undefined {
   } catch { return undefined; }
 }
 function clearPending() { try { sessionStorage.removeItem(pendingKey); } catch { /* A committed result remains recoverable by request ID. */ } }
-function download(name: string, content: unknown) {
-  const url = URL.createObjectURL(new Blob([typeof content === "string" ? content : JSON.stringify(content)], { type: "application/json" }));
-  const a = document.createElement("a"); a.href = url; a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(url),1000);
-}
 const display = (value: unknown) => typeof value === "string" ? value : JSON.stringify(value,null,2);
 function Difference({ item }: { item: ImportItem }) {
   return <details className="import-difference"><summary>查看云端与备份差异</summary>
@@ -35,7 +33,7 @@ function Difference({ item }: { item: ImportItem }) {
   </details>;
 }
 export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
-  api: CloudStore; onImported: () => Promise<unknown>; onSessionExpired: () => void; onLock: (locked: boolean) => void;
+  api: DataManagementApi; onImported: () => Promise<unknown>; onSessionExpired: () => void; onLock: (locked: boolean) => void;
 }) {
   const [fileName,setFileName] = useState("");
   const [backup,setBackup] = useState<unknown>();

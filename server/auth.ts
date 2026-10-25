@@ -1,5 +1,5 @@
 import { createHash, createHmac, randomBytes, scrypt as scryptCallback, timingSafeEqual } from "node:crypto";
-import { ApiError } from "./commands";
+import { ApiError } from "./errors";
 import { transaction, type DbClient } from "./database";
 
 const derive = (password: string, salt: Buffer) => new Promise<Buffer>((resolve, reject) =>

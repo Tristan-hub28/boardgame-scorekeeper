@@ -1,20 +1,14 @@
 import { createHash, createHmac, timingSafeEqual } from "node:crypto";
-import { ApiError } from "./commands";
+import { ApiError } from "./errors";
 import type { DbClient } from "./database";
 import type { Session } from "./auth";
 import { loadBackup } from "./backup";
 import { writeImport } from "./import-database";
-import { canonical, checkBackup, isUuid, object, parseBackup, same, type Backup } from "../src/data/backup";
-import { buildImportPlan, flattenBackup, type ImportChoices, type ImportPreview } from "../src/domain/import-plan";
+import { canonical, checkBackup, isUuid, object, parseBackup, same, type Backup } from "../src/modules/data-management/backup";
+import { buildImportPlan, flattenBackup, type ImportChoices, type ImportPreview } from "../src/modules/data-management/import-plan";
 
-export interface ImportRequest { backup: unknown; choices: ImportChoices; expectedRevision: number; }
-export interface CommitImportRequest extends ImportRequest { requestId: string; token: string; }
-export interface PreparedImport { preview: ImportPreview; backup: Backup; token: string; expiresAt: string; }
-export interface ImportReport {
-  requestId: string; revision: number; committedAt: string; replayed?: boolean;
-  counts: ImportPreview["counts"]; changes: ImportPreview["changes"];
-  items: { key: string; label: string; status: string; decision: string }[];
-}
+import type { ImportRequest, CommitImportRequest, PreparedImport, ImportReport } from "../src/contracts/import";
+export type { ImportRequest, CommitImportRequest, PreparedImport, ImportReport } from "../src/contracts/import";
 const hash = (v: unknown) => createHash("sha256").update(canonical(v)).digest("hex");
 const backupHash = (b: Backup) => hash({ data: b.data, references: b.references, sourceInstanceId: b.sourceInstanceId });
 const sessionHash = (s: Session) => hash(s.token);

@@ -1,5 +1,5 @@
 import { loadDatabase, type DbClient } from "./database";
-import { BACKUP_FORMAT, parseBackup, type Backup, type BackupReferences } from "../src/data/backup";
+import { BACKUP_FORMAT, parseBackup, type Backup, type BackupReferences } from "../src/modules/data-management/backup";
 
 // Caller must provide one transaction/snapshot for both data and references.
 export async function loadBackup(client: DbClient): Promise<Backup> {

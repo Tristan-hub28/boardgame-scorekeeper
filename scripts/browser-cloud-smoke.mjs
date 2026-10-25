@@ -24,13 +24,14 @@ try {
   const db = emptyDatabase();
   const requests = new Map();
   const commands = [];
+  const attempts = [];
   const csrfToken = "browser-smoke-csrf";
   const cookieName = "scorekeeper_session";
   let failAfterCommit = false;
   const json = (route, body, status = 200, headers = {}) => route.fulfill({
     status, contentType: "application/json", body: JSON.stringify(body), headers,
   });
-  await context.route("**/api/**", async (route) => {
+  await context.route(`${origin}/api/**`, async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
     const authorized = request.headers().cookie?.includes(`${cookieName}=browser-smoke-token`);
@@ -50,6 +51,7 @@ try {
     if (path !== "/api/command" || request.method() !== "POST") return json(route, { error: "NOT_FOUND" }, 404);
     if (request.headers()["x-csrf-token"] !== csrfToken) return json(route, { error: "CSRF", message: "无效的请求" }, 403);
     const input = request.postDataJSON();
+    attempts.push(input);
     const previous = requests.get(input.requestId);
     if (previous) return json(route, { ...previous, replayed: true });
     if (input.expectedRevision !== db.revision) return json(route,
@@ -86,9 +88,15 @@ try {
   await click("填入示例");
   await click("保存积分方案");
   assert.equal(db.schemes.length, 1);
+  failAfterCommit = true;
   await click("创建并进入房间");
+  await page.getByText("无法确认本次保存结果", { exact: false }).waitFor();
+  await click("重试同一请求");
   await page.getByRole("button", { name: "＋ 记录新一局" }).waitFor();
   assert.equal(db.rooms.length, 1);
+  const roomAttempts = attempts.filter(input => input.action === "room.create");
+  assert.equal(roomAttempts.length, 2);
+  assert.deepEqual(roomAttempts[1], roomAttempts[0], "room retry preserves ID, revision and payload, then navigates to the created room");
   await click("＋ 记录新一局");
   const ids = db.players.map((player) => player.id);
   await page.getByLabel("选择皇帝").selectOption(ids[0]);
@@ -105,6 +113,9 @@ try {
   catch (error) { console.error("Retry state:", await page.locator("body").innerText()); throw error; }
   assert.equal(db.rounds.length, 1);
   assert.match(await page.locator(".leaderboard").innerText(), /阿青/);
+  const roundAttempts = attempts.filter(input => input.action === "round.save");
+  assert.equal(roundAttempts.length, 2);
+  assert.deepEqual(roundAttempts[1], roundAttempts[0], "round retry must send exactly the same command");
   await page.reload();
   await page.locator(".room-card").first().click();
   assert.equal(db.rounds.length, 1);
@@ -221,8 +232,14 @@ try {
   await dialog().waitFor({ state: "hidden" });
   assert.equal(db.rounds.find(r => r.id === old.id).outcome, "draw");
   assert.equal(db.rounds.find(r => r.id === old.id).ruleVersion, 1);
+  await context.clearCookies();
+  await page.getByRole("navigation").getByRole("button", { name: /概览/ }).click();
+  await page.locator(".room-card").first().click();
+  await page.getByLabel("内测访问密码").waitFor();
+  await page.getByText("登录已过期，请重新输入内测密码。", { exact: true }).waitFor();
+  assert.equal(await page.locator(".room-card").count(), 0, "expired session hides the loaded snapshot");
   assert.deepEqual(errors, []);
-  console.log("PASS: browser login, players, room, round, ranking, history edit, replacement, mode, revoke, reload, idempotent retry, conflict, refresh, logout, all 20 V0.3 outcomes and legacy rule edits.");
+  console.log("PASS: browser login, players, room, round, ranking, history edit, replacement, mode, revoke, reload, identical room/round retries, conflict, refresh, logout, session expiry, all 20 V0.3 outcomes and legacy rule edits.");
 } finally {
   if (browser) await browser.close();
   await vite.close();

@@ -35,7 +35,7 @@ try {
   browser=await chromium.launch({executablePath:process.env.EDGE_PATH||"C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe",headless:true});
   const context=await browser.newContext({viewport:{width:1440,height:1050},locale:"zh-CN"});
   const page=await context.newPage(),errors=[];page.on("pageerror",e=>errors.push(e.message));
-  await context.route("**/api/**",async route=>{
+  await context.route(`${origin}/api/**`,async route=>{
     const req=route.request(),path=new URL(req.url()).pathname;
     const json=(body,status=200,headers={})=>route.fulfill({status,contentType:"application/json",body:JSON.stringify(body),headers});
     if(path==="/api/auth/login")return json({authenticated:true,...session},200,{"Set-Cookie":"scorekeeper_session=rooms-test; Path=/; HttpOnly; SameSite=Strict"});
