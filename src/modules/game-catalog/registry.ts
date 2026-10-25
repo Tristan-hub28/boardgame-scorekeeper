@@ -19,3 +19,32 @@ export const games = {
 }>;
 
 export type CatalogGameId = keyof typeof games;
+
+// Navigation entries are display-only. Only `games` above can appear in a room form.
+export const categoryCards = [
+  { id: "cards", icon: "♠", description: "熟悉的纸牌游戏，和朋友再开一桌。" },
+  { id: "mahjong", icon: "麻", description: "各地玩法，慢慢加入同桌。" },
+  { id: "billiards", icon: "●", description: "从开球到决胜局，留下每场记录。" },
+  { id: "board", icon: "◇", description: "更多面对面的游戏，正在准备。" },
+] as const satisfies readonly { id: keyof typeof categories; icon: string; description: string }[];
+
+export const catalogEntries = [
+  { id: "baohuang", category: "cards", label: "保皇", icon: "♠", description: "五人同桌 · 普通与独保", availability: "available" },
+  { id: "gouji", category: "cards", label: "够级", icon: "♣", description: "纸牌游戏", availability: "coming-soon" },
+  { id: "doudizhu", category: "cards", label: "斗地主", icon: "♦", description: "纸牌游戏", availability: "coming-soon" },
+  { id: "regional-mahjong", category: "mahjong", label: "地方麻将", icon: "麻", description: "地区玩法逐步加入", availability: "coming-soon" },
+  { id: "chinese-eight-ball", category: "billiards", label: "中式八球", icon: "⑧", description: "台球游戏", availability: "coming-soon" },
+  { id: "snooker", category: "billiards", label: "斯诺克", icon: "●", description: "台球游戏", availability: "coming-soon" },
+  { id: "more-board-games", category: "board", label: "更多桌游", icon: "◇", description: "多人游戏逐步加入", availability: "coming-soon" },
+] as const satisfies readonly {
+  id: string; category: keyof typeof categories; label: string; icon: string;
+  description: string; availability: "available" | "coming-soon";
+}[];
+
+export type CategoryId = keyof typeof categories;
+export type CatalogEntry = (typeof catalogEntries)[number];
+export type PreviewGame = Extract<CatalogEntry, { availability: "coming-soon" }>;
+export type PreviewGameId = PreviewGame["id"];
+export const previewGames: readonly PreviewGame[] = catalogEntries.filter(
+  (entry): entry is PreviewGame => entry.availability === "coming-soon",
+);

@@ -5,9 +5,11 @@ import { emptyDatabase } from "../domain/store";
 import { CloudError } from "../shared/api/errors";
 import { download } from "../shared/browser/download";
 import { pendingRoomDelete } from "../modules/rooms/pending-delete";
+import type { PreviewGameId } from "../modules/game-catalog/registry";
 
 type Page =
-  | { kind: "home" | "players" | "history" | "rankings" | "settings" | "archived" }
+  | { kind: "catalog" | "baohuang" | "players" | "history" | "rankings" | "settings" | "archived" }
+  | { kind: "preview"; gameId: PreviewGameId }
   | { kind: "room" | "profile"; id: string };
 type Dialog =
   | { kind: "create" | "scheme" }
@@ -27,7 +29,7 @@ export function useAppController(api: ApplicationApi) {
   const busyRef = useRef(false);
   const refreshSequence = useRef(0);
   const pendingRef = useRef<{ action: string; payload: Record<string, unknown>; expectedRevision: number; requestId: string; success: string } | null>(null);
-  const [page, setPage] = useState<Page>({ kind: "home" });
+  const [page, setPage] = useState<Page>({ kind: "catalog" });
   const [dialog, setDialog] = useState<Dialog | null>(null);
   const [message, setMessage] = useState("");
   const [stale, setStale] = useState(false);
@@ -177,7 +179,7 @@ export function useAppController(api: ApplicationApi) {
       setHasPending(false);
       setDb(emptyDatabase());
       setDialog(null);
-      setPage({ kind: "home" });
+      setPage({ kind: "catalog" });
       setAuthMessage("已退出登录。");
       setAuth("login");
     } catch (error) {

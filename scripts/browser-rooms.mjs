@@ -59,8 +59,10 @@ try {
   });
   const button=name=>page.getByRole("button",{name,exact:true});
   const recent=name=>page.locator(".recent-list button").filter({hasText:name});
-  const home=()=>page.getByRole("navigation").getByRole("button",{name:/概览/}).click();
+  const openBao=()=>page.locator(".catalog-game-card").filter({hasText:"保皇"}).click();
+  const home=async()=>{await page.getByRole("navigation").getByRole("button",{name:/房间/}).click();await openBao();};
   await page.goto(origin);await page.getByLabel("内测访问密码").fill("test-password");await button("进入计分器").click();
+  await openBao();
   await recent(other.name).click();assert.equal(await button("永久删除房间").count(),0);assert.equal(await button("归档房间").count(),0);
   await home();await recent(target.name).click();
   await page.getByLabel("房间名称",{exact:true}).fill("结束后改名");await button("保存名称").click();

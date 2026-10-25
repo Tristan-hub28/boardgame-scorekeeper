@@ -1,0 +1,233 @@
+.catalog-heading {
+  margin-bottom: 25px;
+}
+
+.catalog-categories {
+  display: grid;
+  gap: 18px;
+  min-width: 0;
+  padding-bottom: 36px;
+}
+
+.catalog-category {
+  min-width: 0;
+  overflow: hidden;
+  border: 1px solid #e6e9ef;
+  border-radius: 16px;
+  background: #fff;
+  box-shadow: 0 4px 16px #1b2b4b08;
+}
+
+.catalog-category-toggle {
+  display: grid;
+  grid-template-columns: 54px minmax(0, 1fr) auto 19px;
+  align-items: center;
+  gap: 16px;
+  width: 100%;
+  min-height: 95px;
+  padding: 18px 22px;
+  border: 0;
+  border-radius: 0;
+  text-align: left;
+  background: transparent;
+}
+
+.catalog-category-toggle:hover:not(:disabled) {
+  background: #f9fbff;
+}
+
+.catalog-category-icon,
+.catalog-game-icon,
+.catalog-coming-soon-icon {
+  display: grid;
+  place-items: center;
+  flex-shrink: 0;
+  border-radius: 13px;
+  background: #edf3ff;
+  color: #4d6fa4;
+  font-weight: 650;
+}
+
+.catalog-category-icon {
+  width: 54px;
+  height: 54px;
+  font-size: 26px;
+}
+
+.catalog-category-title {
+  display: grid;
+  min-width: 0;
+  gap: 2px;
+}
+
+.catalog-category-title strong {
+  font-size: 20px;
+  color: #253346;
+}
+
+.catalog-category-title small {
+  color: #8793a2;
+  font-weight: 400;
+}
+
+.catalog-category-count {
+  color: #8c97a6;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.catalog-chevron {
+  color: #788ca8;
+  font-size: 22px;
+  line-height: 1;
+  transform: rotate(0deg);
+  transition: transform 0.15s;
+}
+
+.catalog-category.expanded .catalog-chevron {
+  transform: rotate(180deg);
+}
+
+.catalog-preview {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+  padding: 0 22px 18px 92px;
+  overflow: hidden;
+  white-space: nowrap;
+}
+
+.catalog-preview-item {
+  display: inline-flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 6px;
+  padding: 4px 10px;
+  border-radius: 8px;
+  background: #f5f7fa;
+  color: #657488;
+  font-size: 12px;
+}
+
+.catalog-preview-item span {
+  color: #617da3;
+}
+
+.catalog-game-strip {
+  display: flex;
+  gap: 13px;
+  min-width: 0;
+  margin: 0 20px 12px;
+  padding: 4px 2px 12px;
+  overflow-x: auto;
+  overflow-y: hidden;
+  overscroll-behavior-inline: contain;
+  scroll-snap-type: x proximity;
+  scrollbar-width: thin;
+  touch-action: pan-x pan-y;
+  -webkit-overflow-scrolling: touch;
+}
+
+.catalog-game-strip[hidden] {
+  display: none;
+}
+
+.catalog-game-strip:focus-visible {
+  outline: 3px solid #86b0fc;
+  outline-offset: -2px;
+  border-radius: 8px;
+}
+
+.catalog-game-card {
+  display: flex;
+  flex: 0 0 218px;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 7px;
+  min-height: 176px;
+  padding: 17px;
+  scroll-snap-align: start;
+  text-align: left;
+  border-color: #e4eaf2;
+  background: #fbfcff;
+}
+
+.catalog-game-card:hover:not(:disabled) {
+  border-color: #b9cdf0;
+  background: #f4f8ff;
+}
+
+.catalog-game-icon {
+  width: 37px;
+  height: 37px;
+  margin-bottom: 2px;
+  border-radius: 10px;
+  font-size: 22px;
+}
+
+.catalog-game-card strong {
+  color: #27364a;
+  font-size: 17px;
+}
+
+.catalog-game-card small {
+  color: #8895a4;
+  font-size: 11px;
+}
+
+.catalog-game-availability {
+  margin-top: auto;
+  color: #7e8997;
+  font-size: 11px;
+}
+
+.catalog-game-availability.available {
+  color: #327355;
+}
+
+.catalog-coming-soon {
+  display: flex;
+  align-items: center;
+  gap: 22px;
+  max-width: 670px;
+  padding: 27px;
+  border: 1px solid #e6e9ef;
+  border-radius: 16px;
+  background: #fff;
+}
+
+.catalog-coming-soon-icon {
+  width: 64px;
+  height: 64px;
+  font-size: 33px;
+}
+
+.catalog-coming-soon p {
+  margin-top: 6px;
+  color: #8793a2;
+  font-size: 13px;
+}
+
+@media (max-width: 760px) {
+  .catalog-categories { gap: 12px; }
+  .catalog-category-toggle {
+    grid-template-columns: 44px minmax(0, 1fr) 17px;
+    gap: 10px;
+    min-height: 82px;
+    padding: 15px;
+  }
+  .catalog-category-icon { width: 44px; height: 44px; font-size: 22px; }
+  .catalog-category-title strong { font-size: 17px; }
+  .catalog-category-title small { font-size: 11px; }
+  .catalog-category-count { display: none; }
+  .catalog-preview { padding: 0 15px 15px 69px; }
+  .catalog-game-strip { margin: 0 14px 10px; }
+  .catalog-game-card { flex-basis: 195px; min-height: 168px; }
+  .catalog-coming-soon { gap: 14px; padding: 20px; }
+  .catalog-coming-soon-icon { width: 48px; height: 48px; font-size: 25px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .catalog-chevron { transition: none; }
+}

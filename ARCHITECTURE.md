@@ -1,6 +1,6 @@
 # 同桌：模块职责与开发导航
 
-三阶段模块化重构已在 `f96151b → aa85640 → 4f7ea03` 完成；本轮记录见 [CHANGELOG.md](CHANGELOG.md) 和各[阶段报告](docs/refactor-phase3.md)。下一项[游戏分类 UI 实施方案](docs/game-catalog-ui-plan.md)已拟定，尚未修改 UI。账户隔离、多游戏计分、小程序和服务器迁移尚未实现。
+三阶段模块化重构已在 `f96151b → aa85640 → 4f7ea03` 完成；本轮记录见 [CHANGELOG.md](CHANGELOG.md) 和各[阶段报告](docs/refactor-phase3.md)。游戏分类 UI 的设计与落地见[实施方案](docs/game-catalog-ui-plan.md)。账户隔离、多游戏计分、小程序和服务器迁移尚未实现。
 
 ## 先定位，再按影响范围阅读
 
@@ -17,7 +17,7 @@
 | 应用组合 | `src/app/App.tsx` | 创建稳定的 CloudStore，组合导航、页面、弹窗和模块回调；保留展示选择和游戏接入。 |
 | 应用状态协调 | `src/app/useAppController.ts` | 会话恢复、快照、写入/刷新互斥、过期、409 冲突、同请求重试、导航及导入/删除锁。依赖注入的 ApplicationApi、Web 下载和待确认删除恢复，不实现计分。状态仍随 App 挂载，未引入全局 store。 |
 | 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、状态和重试展示，通过回调连接 controller；不访问数据库。 |
-| 游戏目录 | `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx` | 四个分类名称及当前仅保皇可玩的元信息；现有房间表单只读展示可玩游戏类型。分类页面和预告卡片尚未实现，入口与预告状态见 UI 方案。 |
+| 游戏目录 | `src/modules/game-catalog/{registry,GameCatalogPage,GamePreviewPage,GameTypeField,catalog.css}` | `registry` 分开登记可玩游戏与只读预告；分类卡片、展开状态展示、横向游戏卡片和统一预告页在本模块。只有保皇进入可玩的房间流程；现有房间表单仍只读展示保皇类型。无服务端写入。 |
 | 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。本阶段未修改。 |
 | 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
 | 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
@@ -45,6 +45,7 @@
 ```text
 main → App → useAppController → ApplicationApi（注入）
          ├→ auth / catalog / baohuang / rooms / data-management UI
+         ├→ catalog registry → 可玩保皇元信息（预告仅展示）
          └→ CloudStore → JsonHttpClient → Fetch
                   └→ 快照与备份校验 → 保皇核心
 rooms UI → 房间 DTO / RoomManagementApi / shared
@@ -98,10 +99,10 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 | 路由或 Netlify 入口 | server/router、对应 handler、Netlify 适配；本地入口改动再看 scripts/dev-api | server-boundaries、netlify、server；影响输入/错误时加相关业务集成与浏览器 |
 | 会话、并发、幂等业务 | server/auth/write-service/import-service/room-management + 对应 postgres 文件 | server、server-db.integration、import、room-management；再按影响扩大 |
 | 数据库连接/事务/SQL | server/config、postgres/pool/transaction 和目标持久化文件；只有 SQL 或映射变更才读 migration | server-boundaries、相关隔离数据库测试；SQL/权限语义变化需隔离的原生 PostgreSQL 验证 |
-| 游戏分类/预告页面 | game-catalog、App 导航片段、保皇首页接线、catalog 专用样式 | 分类交互浏览器测试；再运行三个现有浏览器套件、完整回归、类型检查及构建 |
+| 游戏分类/预告页面 | game-catalog、App 导航片段、保皇首页接线、catalog 专用样式；移动导航看 styles.css | game-catalog 单测和 browser-game-catalog；再运行三个现有浏览器套件、完整回归、类型检查及构建 |
 
 小范围示例：`pnpm exec tsx --test tests/cloud-storage.test.ts tests/api-boundaries.test.ts`。不要为小改动连接真实数据库。
 
-正式发布前必须执行：`pnpm test`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
+正式发布前必须执行：`pnpm test`、`pnpm test:browser:catalog`、`pnpm test:browser`、`pnpm test:browser:import`、`pnpm test:browser:rooms`、`pnpm exec tsc --noEmit`、`pnpm build`。
 
 数据库回归由 `tests/local-database.ts` 创建临时 PGlite 并加载既有 migration，不连接生产；PGlite 不等同于原生 PostgreSQL 部署验证。本阶段仅迁移现有 SQL/事务代码，66 种查询表达式与基准一致；未来若改变 SQL、事务或权限语义，必须在隔离的原生 PostgreSQL 测试，不能用生产数据库。旧 browser-smoke/solo/rankings 依赖历史 localStorage 模式，不当作云端全量回归。后续阶段、合并、推送、生产数据库操作及部署仍需另行确认。

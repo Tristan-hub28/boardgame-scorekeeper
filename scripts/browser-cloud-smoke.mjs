@@ -70,13 +70,16 @@ try {
   const button = (name) => page.getByRole("button", { name, exact: true });
   const click = (name) => button(name).click();
   const dialog = () => page.getByRole("dialog");
+  const openBao = () => page.locator(".catalog-game-card").filter({ hasText: "保皇" }).click();
   await page.goto(origin);
   await page.getByLabel("内测访问密码").fill("wrong");
   await click("进入计分器");
   await page.getByText("访问密码错误").waitFor();
   await page.getByLabel("内测访问密码").fill("browser-smoke-password");
   await click("进入计分器");
-  await page.getByRole("heading", { name: "好朋友，来一局。" }).waitFor();
+  await page.getByRole("heading", { name: "房间", exact: true }).waitFor();
+  await openBao();
+  await page.getByRole("heading", { name: "保皇", exact: true }).waitFor();
   await page.evaluate(() => localStorage.setItem("tongzhuo.scorekeeper.v1", "{\"revision\":999}"));
   await click("＋ 创建新房间");
   for (const name of ["阿青", "小林", "小周", "小陈", "小赵"]) {
@@ -117,6 +120,7 @@ try {
   assert.equal(roundAttempts.length, 2);
   assert.deepEqual(roundAttempts[1], roundAttempts[0], "round retry must send exactly the same command");
   await page.reload();
+  await openBao();
   await page.locator(".room-card").first().click();
   assert.equal(db.rounds.length, 1);
   assert.match(await page.locator(".leaderboard").innerText(), /阿青/);
@@ -195,7 +199,8 @@ try {
   assert.equal(commands.filter((item) => item.action === "round.save").length, 3);
   // Exercise every V0.3 result through the actual editor, preview, API command and reload.
   await page.setViewportSize({ width: 1440, height: 1050 });
-  await page.getByRole("navigation").getByRole("button", { name: /概览/ }).click();
+  await page.getByRole("navigation").getByRole("button", { name: /房间/ }).click();
+  await openBao();
   await page.locator(".room-card").first().click();
   const lineup = db.rooms[0].currentPlayerIds;
   const names = lineup.map(id => db.players.find(p => p.id === id).name);
@@ -222,6 +227,7 @@ try {
   old.finalScores = { ...old.autoScores };
   db.revision++;
   await page.reload();
+  await openBao();
   await page.locator(".room-card").first().click();
   await page.locator(".round-card").filter({ hasText: `第 ${old.number} 局` }).getByRole("button", { name: "修改记录", exact: true }).click();
   await dialog().getByRole("heading", { name: "平局", exact: true }).waitFor();
@@ -233,7 +239,8 @@ try {
   assert.equal(db.rounds.find(r => r.id === old.id).outcome, "draw");
   assert.equal(db.rounds.find(r => r.id === old.id).ruleVersion, 1);
   await context.clearCookies();
-  await page.getByRole("navigation").getByRole("button", { name: /概览/ }).click();
+  await page.getByRole("navigation").getByRole("button", { name: /房间/ }).click();
+  await openBao();
   await page.locator(".room-card").first().click();
   await page.getByLabel("内测访问密码").waitFor();
   await page.getByText("登录已过期，请重新输入内测密码。", { exact: true }).waitFor();

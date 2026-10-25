@@ -29,7 +29,7 @@ export function RoomPage({ room, rounds, playerName, allPlayers, showHistory,
         className="text-button back"
         onClick={onBack}
       >
-        ← 返回概览
+        ← 返回保皇
       </button>
       <div className="page-heading">
         <div>

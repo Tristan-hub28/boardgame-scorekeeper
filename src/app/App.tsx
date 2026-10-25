@@ -21,6 +21,9 @@ import { DataManagement } from "../modules/data-management/DataManagement";
 import { RoomDeleteDialog, RoomRename } from "../modules/rooms/RoomManagement";
 import { RoomCard } from "../modules/rooms/RoomCard";
 import { baohuangMetadata } from "../games/baohuang/metadata";
+import { GameCatalogPage } from "../modules/game-catalog/GameCatalogPage";
+import { GamePreviewPage } from "../modules/game-catalog/GamePreviewPage";
+import { previewGames, type CategoryId } from "../modules/game-catalog/registry";
 
 export default function App() {
   const [api] = useState(() => new CloudStore());
@@ -30,6 +33,18 @@ export default function App() {
     importLocked, setImportLocked, deletingRoom, setDeletingRoom, close, expired, refresh,
     act, quickAdd, go, backup, signOut, signIn, retrySession, retryPending,
   } = useAppController(api);
+  const [expandedCategories, setExpandedCategories] = useState<ReadonlySet<CategoryId>>(
+    () => new Set<CategoryId>(["cards"]),
+  );
+  const toggleCategory = (category: CategoryId) => setExpandedCategories(previous => {
+    const next = new Set(previous);
+    if (next.has(category)) next.delete(category);
+    else next.add(category);
+    return next;
+  });
+  const previewGame = page.kind === "preview"
+    ? previewGames.find(game => game.id === page.gameId)
+    : undefined;
   const playerName = (id: string) =>
     db.players.find((p) => p.id === id)?.name ?? "未知玩家";
   const roomRounds = (id: string) => db.rounds.filter((r) => r.roomId === id);
@@ -44,7 +59,7 @@ export default function App() {
       ? db.players.find((p) => p.id === page.id)
       : undefined;
   const navigation = [
-    { kind: "home", label: "概览", icon: "⌂" },
+    { kind: "catalog", label: "房间", icon: "⌂" },
     { kind: "rankings", label: "排行榜", icon: "♔" },
     { kind: "players", label: "玩家库", icon: "♧" },
     { kind: "history", label: "历史战绩", icon: "◷" },
@@ -228,7 +243,7 @@ export default function App() {
   return (
     <div className="app-shell" data-busy={busy || refreshing} aria-busy={busy || refreshing}>
       <aside className="sidebar">
-        <button className="brand" disabled={importLocked} onClick={() => go({ kind: "home" })}>
+        <button className="brand" disabled={importLocked} onClick={() => go({ kind: "catalog" })}>
           <span className="brand-symbol">♧</span>
           <span>
             同桌<small>BOARD GAME SCOREKEEPER</small>
@@ -241,7 +256,7 @@ export default function App() {
               disabled={importLocked}
               className={
                 page.kind === item.kind ||
-                (item.kind === "home" && page.kind === "room") ||
+                (item.kind === "catalog" && ["baohuang", "room", "preview", "archived"].includes(page.kind)) ||
                 (item.kind === "players" && page.kind === "profile")
                   ? "active"
                   : ""
@@ -274,9 +289,15 @@ export default function App() {
           <span>
             {page.kind === "room"
               ? "房间 / 五人保皇"
-              : page.kind === "profile"
-                ? "玩家库 / 个人档案"
-                : "朋友之间的游戏记录"}
+              : page.kind === "catalog"
+                ? "房间 / 游戏分类"
+                : page.kind === "baohuang"
+                  ? "房间 / 保皇"
+                  : page.kind === "preview"
+                    ? `房间 / ${previewGame?.label ?? "即将推出"}`
+                    : page.kind === "profile"
+                      ? "玩家库 / 个人档案"
+                      : "朋友之间的游戏记录"}
           </span>
           <span className="local-status">
             <span className="local-dot" /> {busy ? "正在保存到云端…" : refreshing ? "正在读取云端…" : "云端数据已连接"}
@@ -298,12 +319,22 @@ export default function App() {
           </div>
         )}
         {page.kind === "settings" && <DataManagement api={api} onImported={refresh} onSessionExpired={expired} onLock={setImportLocked} />}
-        {page.kind === "home" && (
+        {page.kind === "catalog" && <GameCatalogPage expanded={expandedCategories}
+          onToggle={toggleCategory}
+          onSelect={game => game.id === "baohuang"
+            ? go({ kind: "baohuang" })
+            : go({ kind: "preview", gameId: game.id })} />}
+        {page.kind === "preview" && previewGame && <GamePreviewPage game={previewGame}
+          onBack={() => go({ kind: "catalog" })} />}
+        {page.kind === "baohuang" && (
           <>
+            <button type="button" className="text-button back" onClick={() => go({ kind: "catalog" })}>
+              ← 返回游戏分类
+            </button>
             <div className="page-heading">
               <div>
                 <div className="eyebrow">LET’S PLAY TOGETHER</div>
-                <h1>好朋友，来一局。</h1>
+                <h1>保皇</h1>
                 <p>把计分交给同桌，把快乐留在桌上。</p>
               </div>
               <button
@@ -507,6 +538,9 @@ export default function App() {
         )}
         {page.kind === "history" && (
           <>
+            <button type="button" className="text-button back" onClick={() => go({ kind: "baohuang" })}>
+              ← 返回保皇
+            </button>
             <div className="page-heading">
               <div>
                 <div className="eyebrow">EVERY ROUND COUNTS</div>
@@ -528,13 +562,15 @@ export default function App() {
           </>
         )}
         {page.kind === "archived" && <>
-          <div className="page-heading"><div><h1>归档房间</h1><p>全部数据与个人战绩保留，可随时取消归档。</p></div><button onClick={() => go({ kind:"home" })}>返回常用房间</button></div>
+          <div className="page-heading"><div><h1>归档房间</h1><p>全部数据与个人战绩保留，可随时取消归档。</p></div><button onClick={() => go({ kind:"baohuang" })}>返回常用房间</button></div>
           {archivedRooms.length ? <div className="room-grid">{[...archivedRooms].reverse().map(roomCard)}</div> : <Empty title="暂无归档房间">已结束的房间可以归档到这里。</Empty>}
         </>}
-        {page.kind === "room" && !room && <Empty title="房间不存在或已永久删除">请返回概览读取最新房间列表。</Empty>}
+        {page.kind === "room" && !room && <Empty title="房间不存在或已永久删除">
+          请返回保皇首页读取最新房间列表。<button type="button" onClick={() => go({ kind: "baohuang" })}>返回保皇</button>
+        </Empty>}
         {room && <RoomPage room={room} rounds={roomRounds(room.id)} playerName={playerName}
           allPlayers={allPlayers} showHistory={showHistory}
-          onBack={() => go({ kind: "home" })}
+          onBack={() => go({ kind: "baohuang" })}
           onAction={kind => setDialog({ kind, roomId: room.id })}
           onToggleStatus={() => void act("room.setStatus", { roomId: room.id,
             status: room.status === "active" ? "paused" : "active" })}
@@ -623,7 +659,7 @@ export default function App() {
       </main>
       {modal}
       {deletingRoom && <RoomDeleteDialog api={api} roomId={deletingRoom} onClose={() => setDeletingRoom(undefined)} onLock={setImportLocked} onSessionExpired={expired}
-        onDeleted={async () => { const ok = await refresh(); setPage({ kind:"home" }); return ok; }} />}
+        onDeleted={async () => { const ok = await refresh(); setPage({ kind:"baohuang" }); return ok; }} />}
     </div>
   );
 }

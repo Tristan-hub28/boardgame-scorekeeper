@@ -13,6 +13,7 @@
     "test": "tsx --test tests/*.test.ts tests/server-db.integration.ts",
     "test:db": "tsx --test tests/baohuang-v2.test.ts tests/server-db.integration.ts",
     "test:browser": "node --import tsx scripts/browser-cloud-smoke.mjs",
+    "test:browser:catalog": "node --import tsx scripts/browser-game-catalog.mjs",
     "test:import": "tsx --test tests/import.test.ts",
     "test:browser:import": "node --import tsx scripts/browser-import.mjs",
     "test:rooms": "tsx --test tests/room-management.test.ts",
