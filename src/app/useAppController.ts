@@ -8,7 +8,7 @@ import { pendingRoomDelete } from "../modules/rooms/pending-delete";
 import type { PreviewGameId } from "../modules/game-catalog/registry";
 
 type Page =
-  | { kind: "catalog" | "baohuang" | "players" | "history" | "rankings" | "settings" | "archived" }
+  | { kind: "catalog" | "baohuang" | "gouji" | "players" | "history" | "rankings" | "settings" | "archived" }
   | { kind: "preview"; gameId: PreviewGameId }
   | { kind: "room" | "profile"; id: string };
 type Dialog =
@@ -157,7 +157,7 @@ export function useAppController(api: ApplicationApi) {
     setShowHistory(false);
     setAllPlayers(false);
     window.scrollTo(0, 0);
-    if (next.kind === "room") void refresh();
+    if (next.kind === "room" || next.kind === "gouji") void refresh();
   }
   async function backup() {
     try {

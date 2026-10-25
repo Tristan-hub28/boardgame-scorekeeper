@@ -4,6 +4,7 @@ import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { emptyDatabase } from "../src/domain/store.ts";
+import { defaultScheme } from "../src/games/gouji/core/rules.ts";
 
 const origin = "http://127.0.0.1:5177";
 const vite = await createServer({
@@ -34,6 +35,8 @@ try {
     }
     if (path === "/api/auth/session") return json({ authenticated: true, csrfToken: "catalog-csrf", expiresAt: "2035-01-01T00:00:00.000Z" });
     if (path === "/api/data") return json(emptyDatabase());
+    if (path === "/api/gouji/data") return json({ revision: 0, players: [], rooms: [], groups: [], rounds: [],
+      schemes: [defaultScheme("00000000-0000-4000-8000-000000000150", "2026-10-25T00:00:00.000Z")] });
     return json({ error: "NOT_FOUND" }, 404);
   });
   await mkdir("test-results", { recursive: true });
@@ -61,8 +64,7 @@ try {
   await toggle("cards").click();
   await card("够级").click();
   await page.getByRole("heading", { name: "够级", exact: true }).waitFor();
-  assert.match(await page.locator("main").innerText(), /尚未开放/);
-  assert.equal(await page.getByRole("button", { name: /创建新房间|记录新一局/ }).count(), 0);
+  assert.equal(await page.getByRole("button", { name: "＋ 创建够级房间" }).count(), 1);
   await page.getByRole("button", { name: /返回游戏分类/ }).click();
   assert.equal(await isExpanded("mahjong"), true, "expanded state survives navigation");
   assert.equal(await isExpanded("cards"), true);

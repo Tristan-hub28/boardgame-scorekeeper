@@ -3,6 +3,8 @@ import type { ApplicationApi } from "../contracts/client";
 import type { Session, CommandResult, CommandRequest, LoginRequest } from "../contracts/api";
 import type { ImportChoices, ImportPreview, CommitImportRequest, ImportReport, PreparedImport } from "../contracts/import";
 import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../contracts/rooms";
+import type { GoujiData } from "../games/gouji/model";
+import type { GoujiBackup } from "../games/gouji/backup";
 import { validateDatabase } from "./validation";
 import { parseBackup } from "../modules/data-management/backup";
 import { CloudError } from "../shared/api/errors";
@@ -43,6 +45,17 @@ export class CloudStore implements ApplicationApi {
     try { validateDatabase(db); }
     catch { throw new CloudError(500, "BAD_DATA", "云端数据校验失败，请稍后重试。"); }
     return db;
+  }
+
+  async loadGouji(): Promise<GoujiData> {
+    return this.http.request<GoujiData>("/api/gouji/data");
+  }
+
+  async importGouji(backup: GoujiBackup, expectedRevision: number, requestId: string): Promise<CommandResult> {
+    return this.http.request<CommandResult>("/api/gouji/import", {
+      method: "POST", headers: this.writeHeaders(),
+      body: JSON.stringify({ backup, expectedRevision, requestId }),
+    });
   }
 
   async command(action: string, payload: Record<string, unknown>,

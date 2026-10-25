@@ -111,10 +111,10 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
   const dirty = preview?.items.some(i => effectiveChoice(i) !== i.choice) ?? false;
   return <section className="data-management">
     <div className="page-heading"><div><div className="eyebrow">SETTINGS</div><h1>数据管理</h1><p>保留每一局，也能安全找回。</p></div></div>
-    <section className="data-panel"><h2>导出数据</h2><p className="hint">下载玩家、房间、积分方案、对局与历史修订的 JSON 备份。</p>
-      <button disabled={busy || !!pending} onClick={() => void run(async () => download(`同桌云端备份-${new Date().toISOString().slice(0,10)}.json`,await api.exportData()))}>导出数据</button>
+    <section className="data-panel"><h2>导出保皇数据</h2><p className="hint">下载保皇玩家、房间、积分方案、对局与历史修订的 JSON 备份。够级历史请在够级页面单独导出。</p>
+      <button disabled={busy || !!pending} onClick={() => void run(async () => download(`同桌保皇备份-${new Date().toISOString().slice(0,10)}.json`,await api.exportData()))}>导出保皇数据</button>
     </section>
-    <section className="data-panel"><h2>导入数据</h2><p className="hint">支持本系统 V0.2 云端 JSON 和新版备份，最多 2 MiB、2,000 局。旧战绩按原局规则验证；不会清空云端数据。</p>
+    <section className="data-panel"><h2>导入保皇数据</h2><p className="hint">支持保皇 V0.2 云端 JSON 和新版备份，最多 2 MiB、2,000 局。够级备份请在够级页面导入；旧战绩按原局规则验证，不会清空云端数据。</p>
       <label>选择备份文件<input aria-label="选择备份文件" type="file" accept="application/json,.json" disabled={busy || !!pending} onChange={e => void chooseFile(e.target.files?.[0])} /></label>
       {fileName && <p className="hint import-filename">{fileName}</p>}
       {busy && <p role="status">正在验证或处理，请稍候…</p>}

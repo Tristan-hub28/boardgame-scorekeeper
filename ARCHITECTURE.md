@@ -1,6 +1,6 @@
 # 同桌：模块职责与开发导航
 
-三阶段模块化重构已在 `f96151b → aa85640 → 4f7ea03` 完成；本轮记录见 [CHANGELOG.md](CHANGELOG.md) 和各[阶段报告](docs/refactor-phase3.md)。游戏分类 UI 的设计与落地见[实施方案](docs/game-catalog-ui-plan.md)。账户隔离、多游戏计分、小程序和服务器迁移尚未实现。
+三阶段模块化重构已在 `f96151b → aa85640 → 4f7ea03` 完成；本轮记录见 [CHANGELOG.md](CHANGELOG.md) 和各[阶段报告](docs/refactor-phase3.md)。游戏分类 UI 的设计与落地见[实施方案](docs/game-catalog-ui-plan.md)。够级计分位于未发布的 `codex/gouji-v1.5.0` 分支，见[开发记录](docs/gouji-v1.5.0-development.md)。账户隔离、小程序和服务器迁移尚未实现。
 
 ## 先定位，再按影响范围阅读
 
@@ -17,9 +17,10 @@
 | 应用组合 | `src/app/App.tsx` | 创建稳定的 CloudStore，组合导航、页面、弹窗和模块回调；保留展示选择和游戏接入。 |
 | 应用状态协调 | `src/app/useAppController.ts` | 会话恢复、快照、写入/刷新互斥、过期、409 冲突、同请求重试、导航及导入/删除锁。依赖注入的 ApplicationApi、Web 下载和待确认删除恢复，不实现计分。状态仍随 App 挂载，未引入全局 store。 |
 | 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、状态和重试展示，通过回调连接 controller；不访问数据库。 |
-| 游戏目录 | `src/modules/game-catalog/{registry,GameCatalogPage,GamePreviewPage,GameTypeField,catalog.css}` | `registry` 分开登记可玩游戏与只读预告；分类卡片、展开状态展示、横向游戏卡片和统一预告页在本模块。只有保皇进入可玩的房间流程；现有房间表单仍只读展示保皇类型。无服务端写入。 |
+| 游戏目录 | `src/modules/game-catalog/{registry,GameCatalogPage,GamePreviewPage,GameTypeField,catalog.css}` | `registry` 分开登记可玩游戏与只读预告；保皇和够级分别进入自己的房间流程，其他游戏仍为预告。保皇房间表单仍固定展示保皇类型。目录自身不写服务端。 |
 | 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。本阶段未修改。 |
 | 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
+| 够级核心与 Web UI | `src/games/gouji/{core,ui,model,backup,history}.ts(x)` | 独立六人计分、组结算、玩家历史、够级备份及录分/分组页面；不导入保皇计分或排行。核心仅依赖自身纯类型。 |
 | 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
 | 房间展示 / 恢复 | `src/modules/rooms/RoomCard.tsx`、`presentation.ts`、`pending-delete.ts` | RoomSummary 为名称、类型、状态、时间的展示投影；参与者是任意长度列表。删除待确认信息保留原 sessionStorage 键和校验。 |
 | 数据管理 | `src/modules/data-management/DataManagement.tsx`、`backup.ts`、`import-plan.ts` | UI 依赖 DataManagementApi；备份校验、版本引用、差异和恢复计划供前后端调用。纯校验/计划不依赖 UI、HTTP、数据库；当前格式仍是保皇全局快照。 |
@@ -32,20 +33,21 @@
 | 兼容入口 | `src/data/{storage,backup}.ts`、`src/domain/import-plan.ts` | 转发新实现和同一错误类，供现有工具/测试使用。禁止在兼容入口增加第二份逻辑。 |
 | 服务端通用路由 | `server/router.ts` | 唯一 API 路由表、未知路径 JSON 响应、可信客户端 IP 上下文；使用 Web Request/Response，不导入 Netlify 类型或平台 SDK。 |
 | 服务端 HTTP | `server/{http,import-http,room-http,read-json,errors}.ts` | 输入校验、会话与 CSRF 复核、响应/错误映射；在同一事务内再次复核会话。路由与业务按原错误语义处理。 |
-| 服务端业务 | `server/{auth,commands,write-service,import-service,room-management}.ts` | 认证/授权现状、保皇命令、并发版本和幂等、导入/删除确认与计划；依赖 PostgreSQL 函数但不直接写 SQL。未来身份和房间授权在 HTTP 会话复核与业务调用之间接入，尚未实现。 |
+| 服务端业务 | `server/{auth,commands,write-service,import-service,room-management,gouji-service,gouji-http}.ts` | 认证/授权现状、保皇与够级独立命令、并发版本和幂等、导入/删除确认与计划；够级服务使用现有事务边界。未来身份和房间授权在 HTTP 会话复核与业务调用之间接入，尚未实现。 |
 | 环境配置 | `server/config.ts` | 延迟读取服务器环境变量；数据库 URL/TLS、访问密码、AUTH_SECRET 和 APP_ORIGIN 集中。继续使用既有错误消息和连接参数，不在模块导入时读取凭据。 |
 | PostgreSQL 连接与事务 | `server/postgres/{pool,transaction}.ts` | pg 连接池、BEGIN/COMMIT/ROLLBACK/释放连接、隔离级别和本地超时；不知晓游戏 UI 或 Netlify。 |
 | PostgreSQL 业务持久化 | `server/postgres/{scorekeeper,commands,auth,backup,import,rooms}.ts` | 各业务 SQL、快照映射、版本/幂等记录、导入审计及删房函数调用。每个函数使用调用方传入的 DbClient，服务层确定同一原子事务范围。 |
 | 服务端兼容入口 | `server/{database,backup,import-database}.ts` | 保留旧导出给现有测试和工具；新服务直接引用 postgres 模块，不在入口重复实现。 |
 | 部署适配 | `netlify/functions/api.mts`、`scripts/dev-api.ts` | Netlify 只传可信 context.ip 与原路径配置；本地 Node 入口只负责 IncomingMessage/Web Request 转换、体积限制及响应写回。二者复用 router；本地入口尚非生产部署方案。 |
-| SQL 版本 | `supabase/migrations/` | 现有版本化 schema、约束与数据库函数；本阶段未修改任何 migration。 |
+| SQL 版本 | `supabase/migrations/` | 保皇原 migration 不改写；够级新增 `20261025000100_gouji_foundation.sql`，在隔离库验证后才可考虑生产迁移。 |
 
 ## 依赖方向
 
 ```text
 main → App → useAppController → ApplicationApi（注入）
          ├→ auth / catalog / baohuang / rooms / data-management UI
-         ├→ catalog registry → 可玩保皇元信息（预告仅展示）
+         ├→ catalog registry → 可玩保皇、够级元信息（其他预告仅展示）
+         ├→ gouji UI → gouji core / GoujiData → CloudStore
          └→ CloudStore → JsonHttpClient → Fetch
                   └→ 快照与备份校验 → 保皇核心
 rooms UI → 房间 DTO / RoomManagementApi / shared
@@ -54,6 +56,7 @@ data-management 纯校验/计划 → 共享类型 / shared 校验 / 保皇核心
 Netlify / 本地 Node 适配 → server/router → HTTP handler → 服务端业务
 服务端业务 → contracts + 纯校验/计划 + 保皇核心 + server/postgres
 server/postgres → pg + PostgreSQL SQL / 现有 migration
+gouji service → gouji core + 新增够级表（共用事务与 revision）
 server/config → 服务器环境变量（仅按需读取）
 contracts → 仅类型（现有 Database → 保皇类型和玩家类型）
 baohuang core → 仅核心内部纯 TypeScript
@@ -67,7 +70,7 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 
 先读 `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx`，再读 `src/app/App.tsx`、`src/app/useAppController.ts` 的导航片段、`src/games/baohuang/ui/RoomPage.tsx` 的返回按钮及 `src/styles.css` 的卡片/响应式规则。完整交互和预计文件清单见 [游戏分类 UI 方案](docs/game-catalog-ui-plan.md)。
 
-现有 `home` 是保皇首页，左侧文案为“概览”；计划中的“房间”分类入口与保皇首页要分清。保皇卡片只导航到现有保皇页面；预告游戏不得进入 `GameTypeField` 的可玩注册、创建房间命令、Database、SQL 或积分统计。新游戏真正开发时再建立其规则和数据模块。当前三项浏览器套件有旧首页/“概览”定位，导航变更时按方案更新并完整回归。
+登录后“房间”先进入游戏分类；保皇和够级卡片分别进入现有保皇流程与够级流程。其他预告游戏不得进入可玩注册、创建房间命令、Database、SQL 或积分统计。保皇旧 `Database` 快照仍只保存保皇房间、方案和局；够级通过独立 `/api/gouji/data` 读取，双方共用玩家 ID、认证、revision 与事务。现有保皇排行榜模块与 `/api/leaderboard` 不读取够级数据，本期没有多游戏排行榜集成。
 
 原生 PostgreSQL 的隔离环境、API、事务、权限、登录、积分、历史及备份恢复验证步骤见[兼容性测试计划](docs/native-postgres-compatibility-plan.md)。计划尚未执行；当前 PGlite 结果不能替代原生数据库验收。
 
@@ -77,8 +80,8 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 - 路径、方法、JSON 字段及顺序、状态码、错误消息、Cookie、CSRF、签名、限流、幂等和事务边界不变。共享类型不替代服务端运行时校验。
 - `WriteCommandRequest` 是内部执行参数（嵌套 command）；线上 `CommandRequest` 仍是平铺 action/payload，不可混用。ErrorBody 字段可选保留客户端兜底语义，服务端正常错误正文没有减少字段。
 - sessionStorage 的键、格式、长度限制，导入前备份要求、删除确认数字和错误类 instanceof 身份不变。
-- RoomSummary 仅为展示投影。其 gameType 字符串不代表现在允许创建新游戏。当前保皇 Room/Round/Scheme、Database、备份格式、SQL 约束和服务端删房统计的每局五条记录仍是保皇专属。
-- 后续新游戏分别拥有规则、结果结构、人数/角色/名次及 UI；共用房间只处理生命周期和授权。正式开发时再引入游戏判别联合、服务端分派、按房间/游戏查询和对应 migration，不让新游戏继承保皇模型，也不提前建立空插件框架。
+- RoomSummary 仅为展示投影，是否可建房由游戏注册和服务端命令共同决定。保皇 Room/Round/Scheme、旧 Database 快照、原备份格式、五人 SQL 约束和服务端删房统计仍是保皇专属；够级使用独立记录与备份。
+- 后续新游戏分别拥有规则、结果结构、人数/角色/名次及 UI；够级已按此原则独立实现。共用房间仅处理生命周期和授权，不让新游戏继承保皇模型，也不提前建立空插件框架。
 - ApplicationApi 的 session/login/logout 是认证替换入口，公开 Session 响应不是未来 User/Principal。玩家 ID、CSRF 令牌均不能充当账户 ID。
 - 账户、房间归属、访问成员和历史参赛者应分开建模。未来在服务端 HTTP 认证与业务之间加入统一身份及房间授权上下文，数据库查询限定身份/成员范围并落实 RLS；前端隐藏按钮不能代替授权。
 - 现有共享密码、全局快照/玩家/模板及全局 revision 尚不支持账户隔离。邀请和房主/成员权限在正式账户阶段实现；退出房间不删除参赛历史，旧共享数据必须明确认领，不能自动归给新账户。

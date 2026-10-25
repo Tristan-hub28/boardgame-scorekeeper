@@ -24,6 +24,7 @@ import { baohuangMetadata } from "../games/baohuang/metadata";
 import { GameCatalogPage } from "../modules/game-catalog/GameCatalogPage";
 import { GamePreviewPage } from "../modules/game-catalog/GamePreviewPage";
 import { previewGames, type CategoryId } from "../modules/game-catalog/registry";
+import { GoujiApp } from "../games/gouji/ui/GoujiApp";
 
 export default function App() {
   const [api] = useState(() => new CloudStore());
@@ -256,7 +257,7 @@ export default function App() {
               disabled={importLocked}
               className={
                 page.kind === item.kind ||
-                (item.kind === "catalog" && ["baohuang", "room", "preview", "archived"].includes(page.kind)) ||
+                (item.kind === "catalog" && ["baohuang", "gouji", "room", "preview", "archived"].includes(page.kind)) ||
                 (item.kind === "players" && page.kind === "profile")
                   ? "active"
                   : ""
@@ -277,7 +278,7 @@ export default function App() {
             每一局，都记得。
           </p>
           <button className="text-button" disabled={importLocked} onClick={backup}>
-            ↓ 导出数据备份
+            ↓ 导出保皇备份
           </button>
           <button className="text-button" disabled={importLocked} onClick={() => void signOut()}>
             退出登录
@@ -293,6 +294,8 @@ export default function App() {
                 ? "房间 / 游戏分类"
                 : page.kind === "baohuang"
                   ? "房间 / 保皇"
+                  : page.kind === "gouji"
+                    ? "房间 / 够级"
                   : page.kind === "preview"
                     ? `房间 / ${previewGame?.label ?? "即将推出"}`
                     : page.kind === "profile"
@@ -323,7 +326,11 @@ export default function App() {
           onToggle={toggleCategory}
           onSelect={game => game.id === "baohuang"
             ? go({ kind: "baohuang" })
-            : go({ kind: "preview", gameId: game.id })} />}
+            : game.id === "gouji"
+              ? go({ kind: "gouji" })
+              : go({ kind: "preview", gameId: game.id })} />}
+        {page.kind === "gouji" && <GoujiApp api={api} act={act} onBack={() => go({ kind: "catalog" })}
+          onImported={refresh} />}
         {page.kind === "preview" && previewGame && <GamePreviewPage game={previewGame}
           onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "baohuang" && (
