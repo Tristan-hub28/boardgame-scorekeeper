@@ -64,7 +64,7 @@ try {
   await toggle("cards").click();
   await card("够级").click();
   await page.getByRole("heading", { name: "够级", exact: true }).waitFor();
-  assert.equal(await page.getByRole("button", { name: "＋ 创建够级房间" }).count(), 1);
+  assert.equal(await page.getByRole("button", { name: "＋ 创建新房间" }).count(), 1);
   await page.getByRole("button", { name: /返回游戏分类/ }).click();
   assert.equal(await isExpanded("mahjong"), true, "expanded state survives navigation");
   assert.equal(await isExpanded("cards"), true);

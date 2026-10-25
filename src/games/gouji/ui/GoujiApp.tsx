@@ -4,7 +4,7 @@ import type { GoujiData, GoujiGroup, GoujiRoom, GoujiRound } from "../model";
 import type { Player } from "../../../shared/model/player";
 import type { Participant, RoundInput, Scheme, SpecialEvent } from "../core/types";
 import { calculateRound, settleGroup, validateScheme } from "../core/rules";
-import { Avatar, Empty, Modal, Score, timeLabel } from "../../../shared/ui";
+import { Avatar, Empty, Metric, Modal, Score, timeLabel } from "../../../shared/ui";
 import { DEFAULT_GOUJI_SCHEME_ID } from "../core/constants";
 import { makeGoujiBackup, parseGoujiBackup, type GoujiBackup } from "../backup";
 import { download } from "../../../shared/browser/download";
@@ -24,17 +24,21 @@ function LineupPicker({ value, onChange, players, disabled = false }: {
   players: Player[];
   disabled?: boolean;
 }) {
-  return <div className="gouji-lineup-grid">{value.map((p, i) => <label key={i}>
-    <span>{labels[p.federation]} · {i % 3 + 1}号</span>
-    <select value={p.playerId} disabled={disabled} onChange={event => {
-      const next = value.map((entry, index) => index === i ? { ...entry, playerId: event.target.value } : entry);
-      onChange(next as RoundInput["participants"]);
-    }}>
-      <option value="">选择玩家</option>
-      {players.filter(player => player.active || player.id === p.playerId).map(player =>
-        <option key={player.id} value={player.id} disabled={value.some((entry, index) => index !== i && entry.playerId === player.id)}>{player.name}</option>)}
-    </select>
-  </label>)}</div>;
+  return <div className="gouji-federation-grid">{(["a", "b"] as const).map(federation => <section
+    className={`gouji-federation-card gouji-federation-${federation}`} key={federation}>
+    <div className="section-title"><h3>{labels[federation]}</h3><span className="badge">3 人</span></div>
+    <div className="gouji-lineup-grid">{value.map((p, i) => p.federation !== federation ? null : <label key={i}>
+      <span>{i % 3 + 1} 号位</span>
+      <select value={p.playerId} disabled={disabled} onChange={event => {
+        const next = value.map((entry, index) => index === i ? { ...entry, playerId: event.target.value } : entry);
+        onChange(next as RoundInput["participants"]);
+      }}>
+        <option value="">选择玩家</option>
+        {players.filter(player => player.active || player.id === p.playerId).map(player =>
+          <option key={player.id} value={player.id} disabled={value.some((entry, index) => index !== i && entry.playerId === player.id)}>{player.name}</option>)}
+      </select>
+    </label>)}</div>
+  </section>)}</div>;
 }
 
 function SchemeForm({ initial, onSave, onCancel }: { initial: Scheme; onSave: (scheme: Scheme) => void; onCancel: () => void }) {
@@ -191,7 +195,8 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     <div className="gouji-ranks">{rankNames.map((rank, i) => <div key={rank}><small>{rank}</small><strong>{input.order[i] ? playerName(input.order[i]) : "待落位"}</strong></div>)}</div>
     <div className="gouji-player-buttons">{input.participants.map(p => <button type="button" key={p.playerId}
       className={placed.includes(p.playerId) ? "selected" : ""} onClick={() => clickPlayer(p.playerId)}>
-      <Avatar name={playerName(p.playerId)} />{playerName(p.playerId)}<small>{labels[p.federation]}</small>
+      <Avatar name={playerName(p.playerId)} /><span className="gouji-player-name">{playerName(p.playerId)}</span>
+      <small>{labels[p.federation]}</small>
     </button>)}</div>
     <div className="gouji-toolbar"><button type="button" onClick={() => {
       setInput(prev => ({ ...prev, order: [...placed.slice(0, -1), ...Array(7 - placed.length).fill("")] as RoundInput["order"] }));
@@ -242,11 +247,11 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
         setInput(prev => ({ ...prev, events: [...prev.events, { type: "adjustment", playerId: selected,
           points: Number(adjustment), reason: adjustmentReason.trim() }] })); setAdjustment("0"); setAdjustmentReason("");
       }}>＋ 添加调整</button>
-      {input.events.filter(e => e.playerId === selected).map((item, i) => <p key={i} className="gouji-event-row">
+      {input.events.filter(e => e.playerId === selected).map((item, i) => <p key={i} className="gouji-event-row"><span>
         {item.type === "burn" ? `反烧级数 ${item.counterLevel}` : item.type === "muff" ? "闷牌成功" :
           item.type === "muffled" ? "被闷" : item.type === "unburn" ? "解烧" :
             item.type === "adjustment" ? `调整 ${item.points}：${item.reason}` : ""}
-        {"targetId" in item && item.targetId ? ` · 对象 ${playerName(item.targetId)}` : ""}
+        {"targetId" in item && item.targetId ? ` · 对象 ${playerName(item.targetId)}` : ""}</span>
         <button type="button" onClick={() => { const index = input.events.indexOf(item);
           setInput(prev => ({ ...prev, events: prev.events.filter((_, at) => at !== index) })); }}>移除</button>
       </p>)}</section>}
@@ -272,6 +277,7 @@ export function GoujiApp({ api, act, onBack, onImported }: {
   const [roomId, setRoomId] = useState<string>();
   const [groupId, setGroupId] = useState<string>();
   const [view, setView] = useState<"home" | "create" | "schemes" | "room" | "round" | "settlement">("home");
+  const [schemeReturn, setSchemeReturn] = useState<"home" | "create" | "room">("home");
   const [lineup, setLineup] = useState<RoundInput["participants"]>(blankLineup);
   const [roomName, setRoomName] = useState("朋友够级局");
   const [regularCount, setRegularCount] = useState(5);
@@ -301,6 +307,8 @@ export function GoujiApp({ api, act, onBack, onImported }: {
   const currentLineup = room?.lineups.at(-1)?.participants ?? blankLineup();
   const playerName = (id: string) => data?.players.find(p => p.id === id)?.name ?? "未知玩家";
   const activeScheme = data?.schemes.find(s => `${s.id}:${s.version}` === schemeKey) ?? data?.schemes[0];
+  const openSchemes = () => { setSchemeReturn(view === "create" ? "create" : view === "room" ? "room" : "home");
+    setView("schemes"); };
   const newTemplate = () => ({ ...structuredClone(data!.schemes.find(s => s.id === DEFAULT_GOUJI_SCHEME_ID)!),
     id: crypto.randomUUID(), version: 1, name: "我的够级方案",
     createdAt: new Date().toISOString() });
@@ -324,55 +332,119 @@ export function GoujiApp({ api, act, onBack, onImported }: {
   };
   if (!data) return <section className="panel"><button onClick={onBack}>← 返回游戏分类</button>
     <p>{error || "正在读取够级数据…"}</p><button onClick={() => void reload()}>重试</button></section>;
+  const openRooms = data.rooms.filter(item => item.status !== "ended");
+  const activeGroupIds = new Set(data.groups.filter(item => !item.deletedAt).map(item => item.id));
+  const recordedRounds = data.rounds.filter(item => activeGroupIds.has(item.groupId) && !item.revokedAt && !item.excludedAt);
+  const roomGroupIds = new Set(roomGroups.map(item => item.id));
+  const roomRecordedRounds = recordedRounds.filter(item => roomGroupIds.has(item.groupId));
+  const latestGroup = roomGroups.at(-1);
+  const selectedCount = lineup.filter(item => item.playerId).length;
+  const toggleCreatePlayer = (playerId: string) => setLineup(previous => {
+    const existing = previous.findIndex(item => item.playerId === playerId);
+    const seat = existing >= 0 ? existing : previous.findIndex(item => !item.playerId);
+    return seat < 0 ? previous : previous.map((item, index) => index === seat ? {
+      ...item, playerId: existing >= 0 ? "" : playerId,
+    } : item) as RoundInput["participants"];
+  });
   let content: ReactNode = null;
-  if (view === "home") content = <>
+  if (view === "home" || view === "create") content = <>
     <button className="text-button back" onClick={onBack}>← 返回游戏分类</button>
-    <div className="page-heading"><div><div className="eyebrow">SIX PLAYERS · TWO FEDERATIONS</div><h1>够级</h1>
-      <p>按走科顺序录入线下比赛结果，积分与整组胜负自动结算。</p></div>
-      <button className="primary" onClick={() => { setLineup(blankLineup()); setView("create"); }}>＋ 创建够级房间</button></div>
-    <div className="gouji-toolbar"><button onClick={() => setView("schemes")}>管理积分方案</button>
-      <button onClick={() => { const backup = makeGoujiBackup(data);
-        download(`同桌够级备份-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup));
-      }}>↓ 导出够级备份</button>
-      <label className="gouji-import">导入够级备份<input type="file" accept="application/json,.json"
-        disabled={data.rooms.length > 0} onChange={event => { const file = event.target.files?.[0]; if (!file) return;
-          if (file.size > 1_900_000) { setError("够级备份文件过大"); return; }
-          void file.text().then(raw => {
-            try { const backup = parseGoujiBackup(JSON.parse(raw));
-              const pending = { backup, revision: data.revision, requestId: crypto.randomUUID() };
-              setPendingImport(pending); void importBackup(pending);
-            } catch (cause) { setError(`够级备份校验失败：${(cause as Error).message}`); }
-          });
-        }} /></label>
-      {pendingImport && <button onClick={() => void importBackup(pendingImport)}>重试同一导入请求</button>}
-      <button onClick={() => void reload()}>刷新记录</button></div>
-    {data.rooms.length > 0 && <p className="hint">为了保护现有够级历史，备份只能导入到没有够级房间的数据库。保皇备份在主菜单单独导出。</p>}
-    {data.rooms.length ? <div className="room-grid">{[...data.rooms].reverse().map(r => {
-      const latest = data.groups.filter(g => g.roomId === r.id && !g.deletedAt).at(-1);
-      return <button key={r.id} className="panel gouji-room-card" onClick={() => { setRoomId(r.id); setLineup(blankLineup()); setView("room"); }}>
-        <strong>♣ {r.name}</strong><span>{r.status === "ended" ? "已结束" : r.status === "paused" ? "已暂停" : "进行中"}</span>
-        <small>{latest ? `第${latest.number}组 · ${latest.result.status === "settled" ? "已结算" : "进行中"}` : "尚未开组"}</small>
-      </button>;
-    })}</div> : <Empty title="还没有够级房间">选择六名朋友，分成两个联邦，开始记录第一组。</Empty>}
-  </>;
-  if (view === "create") content = <>
-    <button className="text-button back" onClick={() => setView("home")}>← 返回够级</button><h1>创建够级房间</h1>
-    <form className="gouji-form" onSubmit={event => { event.preventDefault(); void run("gouji.room.create", {
-      name: roomName, participants: lineup, scheme: { id: activeScheme!.id, version: activeScheme!.version }, regularCount,
-    }, "够级房间已创建").then(result => { if (result.ok) { setRoomId(result.entityId); setView("room"); } }); }}>
-      <label>房间名称<input value={roomName} required maxLength={100} onChange={event => setRoomName(event.target.value)} /></label>
-      <LineupPicker value={lineup} onChange={setLineup} players={data.players} />
-      <label>每组常规局数<select value={regularCount} onChange={event => setRegularCount(Number(event.target.value))}>
-        {[1, 2, 3, 4, 5].map(n => <option key={n} value={n}>{n}局</option>)}</select></label>
-      <label>积分方案<select value={schemeKey} onChange={event => setSchemeKey(event.target.value)}>
-        {data.schemes.map(s => <option key={`${s.id}:${s.version}`} value={`${s.id}:${s.version}`}>{s.name} v{s.version}</option>)}</select></label>
-      <footer className="form-footer"><button type="button" onClick={() => setView("schemes")}>管理方案</button>
-        <button className="primary" disabled={lineup.some(p => !p.playerId)}>创建并进入房间</button></footer>
-    </form><div className="gouji-toolbar"><input aria-label="新玩家昵称" placeholder="快速添加玩家" value={newPlayer}
-      onChange={event => setNewPlayer(event.target.value)} /><button onClick={() => void addPlayer()}>添加玩家</button></div>
+    <div className="page-heading"><div><div className="eyebrow">LET’S PLAY TOGETHER</div><h1>够级</h1>
+      <p>把走科和胜负交给同桌，把相聚留在桌上。</p></div>
+      <button className="primary" onClick={() => { setLineup(blankLineup()); setView("create"); }}>＋ 创建新房间</button></div>
+    <div className="metric-grid">
+      <Metric label="未结束的房间" value={openRooms.length} note="随时回来，接着玩" />
+      <Metric label="已记录对局" value={recordedRounds.length} note="每一局都有迹可循" />
+      <Metric label="我的玩家" value={data.players.filter(player => player.active).length} note="老朋友，也欢迎新朋友" />
+    </div>
+    <section><div className="section-title spacious"><div><h2>继续游戏</h2><p className="hint">一组未完，接着录分。</p></div>
+      <span className="muted">{openRooms.length} 个房间</span></div>
+      {openRooms.length ? <div className="room-grid">{[...openRooms].reverse().map(item => {
+        const latest = data.groups.filter(group => group.roomId === item.id && !group.deletedAt).at(-1);
+        return <button key={item.id} className="room-card gouji-room-card" onClick={() => {
+          setRoomId(item.id); setLineup(blankLineup()); setView("room"); }}>
+          <span className="game-symbol">♣</span><h3>{item.name}</h3>
+          <p>够级 <span>·</span> {item.scheme.name} v{item.scheme.version}</p>
+          <div className="room-card-bottom"><span className={`status ${item.status}`}>
+            {item.status === "paused" ? "已暂停" : "进行中"}</span><span className="arrow">→</span></div>
+          <small>{latest ? `第${latest.number}组 · 常规局 ${latest.result.regularCompleted}/${latest.regularCount}` : "尚未开组"}</small>
+        </button>;
+      })}</div> : <div className="start-card"><div className="start-illustration" aria-hidden="true">
+        <span>♣</span><span>♠</span><span>♣</span></div><div><h2>第一组，从这里开始</h2>
+        <p>选好六位朋友和两个联邦，就可以开局了。</p>
+        <button className="primary" onClick={() => { setLineup(blankLineup()); setView("create"); }}>创建你的第一间房间 →</button>
+      </div></div>}</section>
+    <section><div className="section-title spacious"><h2>最近房间</h2><span className="muted">{data.rooms.length} 个房间</span></div>
+      {data.rooms.length ? <div className="recent-list">{[...data.rooms].reverse().slice(0, 5).map(item =>
+        <button key={item.id} onClick={() => { setRoomId(item.id); setLineup(blankLineup()); setView("room"); }}>
+          <span className="game-symbol small">♣</span><span className="recent-name"><strong>{item.name}</strong>
+            <small>够级 · {timeLabel(item.createdAt)}</small></span>
+          <span className={`status ${item.status}`}>{item.status === "ended" ? "已结束" : item.status === "paused" ? "已暂停" : "进行中"}</span>
+          <span>→</span></button>)}</div> : <div className="quiet-empty">还没有够级房间，创建一间即可开始。</div>}
+    </section>
+    <details className="panel gouji-home-tools"><summary>积分方案与数据管理</summary>
+      <div className="gouji-toolbar"><button onClick={openSchemes}>管理积分方案</button>
+        <button onClick={() => { const backup = makeGoujiBackup(data);
+          download(`同桌够级备份-${new Date().toISOString().slice(0, 10)}.json`, JSON.stringify(backup));
+        }}>↓ 导出够级备份</button>
+        <label className="gouji-import">导入够级备份<input type="file" accept="application/json,.json"
+          disabled={data.rooms.length > 0} onChange={event => { const file = event.target.files?.[0]; if (!file) return;
+            if (file.size > 1_900_000) { setError("够级备份文件过大"); return; }
+            void file.text().then(raw => {
+              try { const backup = parseGoujiBackup(JSON.parse(raw));
+                const pending = { backup, revision: data.revision, requestId: crypto.randomUUID() };
+                setPendingImport(pending); void importBackup(pending);
+              } catch (cause) { setError(`够级备份校验失败：${(cause as Error).message}`); }
+            });
+          }} /></label>
+        {pendingImport && <button onClick={() => void importBackup(pendingImport)}>重试同一导入请求</button>}
+        <button onClick={() => void reload()}>刷新记录</button></div>
+      {data.rooms.length > 0 && <p className="hint">为保护现有够级历史，备份仅可导入到没有够级房间的数据库。</p>}
+    </details>
+    {view === "create" && <Modal title="创建够级房间" onClose={() => setView("home")} wide>
+      <form className="gouji-create-form" onSubmit={event => { event.preventDefault(); void run("gouji.room.create", {
+        name: roomName, participants: lineup, scheme: { id: activeScheme!.id, version: activeScheme!.version }, regularCount,
+      }, "够级房间已创建").then(result => { if (result.ok) { setRoomId(result.entityId); setView("room"); } }); }}>
+        <section className="gouji-create-section"><div className="gouji-create-fields"><label>房间名称
+          <input value={roomName} required maxLength={100} onChange={event => setRoomName(event.target.value)} /></label>
+          <label>游戏类型<input value="六人够级 · 两个联邦" readOnly /></label></div></section>
+        <section className="gouji-create-section"><div className="section-title"><h3>上场玩家</h3>
+          <span className="badge">已选 {selectedCount} / 6</span></div>
+          <p className="hint">点击玩家可快速落入空位；也可以在下方调整联邦与座位。</p>
+          <div className="player-picker gouji-player-picker">{data.players.filter(player => player.active ||
+            lineup.some(item => item.playerId === player.id)).map((player, index) => {
+            const selected = lineup.some(item => item.playerId === player.id);
+            return <button type="button" key={player.id} aria-pressed={selected}
+              disabled={!selected && selectedCount >= 6} className={`player-option ${selected ? "selected" : ""}`}
+              onClick={() => toggleCreatePlayer(player.id)}><Avatar name={player.name} index={index} />
+              <span>{player.name}</span><span className="selection-dot">{selected ? "✓" : "+"}</span></button>;
+          })}</div>
+          <div className="inline-form"><input aria-label="新玩家昵称" placeholder="输入昵称，快速添加朋友" maxLength={30}
+            value={newPlayer} onChange={event => setNewPlayer(event.target.value)}
+            onKeyDown={event => { if (event.key === "Enter") { event.preventDefault(); void addPlayer(); } }} />
+            <button type="button" disabled={!newPlayer.trim()} onClick={() => void addPlayer()}>添加</button></div>
+          <LineupPicker value={lineup} onChange={setLineup} players={data.players} />
+        </section>
+        <section className="gouji-create-section"><div className="section-title"><h3>积分方案与局数</h3>
+          <button type="button" className="text-button" onClick={openSchemes}>＋ 管理方案</button></div>
+          <div className="gouji-create-fields"><label>积分方案<select value={schemeKey} onChange={event => setSchemeKey(event.target.value)}>
+            {data.schemes.map(item => <option key={`${item.id}:${item.version}`} value={`${item.id}:${item.version}`}>
+              {item.name} v{item.version}</option>)}</select></label>
+            <label>每组常规局数<select value={regularCount} onChange={event => setRegularCount(Number(event.target.value))}>
+              {[1, 2, 3, 4, 5].map(number => <option key={number} value={number}>{number}局</option>)}</select></label></div>
+          <details className="gouji-advanced"><summary>高级设置与方案预览</summary>
+            <p className="hint">房间建好后可更改后续分组配置；已记录的组继续使用原方案。</p>
+            {activeScheme && <p>{activeScheme.name} v{activeScheme.version} ·
+              {activeScheme.openingMode === "personal" ? "个人开点" : "对头胜负"} ·
+              {activeScheme.tieMode === "draw" ? "平局直接结束" : "平局加赛"}</p>}</details>
+        </section>
+        <footer className="form-footer"><span className="hint">六位朋友，分成两个联邦。</span>
+          <button className="primary" disabled={selectedCount !== 6}>创建并进入房间</button></footer>
+      </form>
+    </Modal>}
   </>;
   if (view === "schemes") content = <>
-    <button className="text-button back" onClick={() => { setSchemeEdit(undefined); setView(roomId ? "room" : "home"); }}>← 返回</button>
+    <button className="text-button back" onClick={() => { setSchemeEdit(undefined); setView(schemeReturn); }}>← 返回</button>
     <h1>够级积分方案</h1>
     {schemeEdit ? <SchemeForm key={`${schemeEdit.id}:${schemeEdit.version}`} initial={schemeEdit} onCancel={() => setSchemeEdit(undefined)}
       onSave={scheme => void saveScheme(scheme)} /> : <>
@@ -400,41 +472,76 @@ export function GoujiApp({ api, act, onBack, onImported }: {
   </>;
   if (view === "room" && room) content = <>
     <button className="text-button back" onClick={() => { setRoomId(undefined); setGroupId(undefined); setView("home"); }}>← 返回够级</button>
-    <div className="page-heading"><div><div className="eyebrow">六人够级 · {room.status === "ended" ? "已结束" : room.status === "paused" ? "已暂停" : "进行中"}</div>
+    <div className="page-heading"><div><div className="eyebrow">六人够级 · <span className={`status ${room.status}`}>
+      {room.status === "ended" ? "已结束" : room.status === "paused" ? "已暂停" : "进行中"}</span></div>
       <h1>{room.name}</h1><p>{room.scheme.name} v{room.scheme.version} · 每组{room.regularCount}局</p></div>
       {room.status === "active" && <button className="primary" onClick={() => void run("gouji.group.create", { roomId: room.id }, "新组已创建")
         .then(result => { if (result.ok) { setGroupId(result.entityId); setView("settlement"); } })}
-        disabled={roomGroups.at(-1)?.result.status === "in-progress"}>＋ 开始新组</button>}</div>
-    <section className="panel"><h2>本局上场阵容</h2><div className="gouji-lineup-summary">
-      {currentLineup.map(p => <div key={p.playerId}><strong>{playerName(p.playerId)}</strong><small>{labels[p.federation]}</small></div>)}</div>
-      {room.status === "active" && <details><summary>局间换人</summary><LineupPicker value={lineup.some(p => p.playerId) ? lineup : currentLineup}
-        onChange={setLineup} players={data.players} /><button className="primary" onClick={() => void run("gouji.room.lineup", {
-          roomId: room.id, participants: lineup.some(p => p.playerId) ? lineup : currentLineup,
-        }, "上场名单已更新，历史积分仍归原参赛者").then(result => { if (result.ok) setLineup(blankLineup()); })}>确认下一局阵容</button></details>}
-      <details><summary>查看换人记录</summary>{room.lineups.map(l => <p key={l.version}>{timeLabel(l.changedAt)} · 第{l.groupNumber}组 ·
-        {l.participants.map(p => `${playerName(p.playerId)}（${labels[p.federation]}）`).join("、")}</p>)}</details>
+        disabled={latestGroup?.result.status === "in-progress"}>＋ 开始新组</button>}</div>
+    <div className="metric-grid gouji-room-metrics">
+      <Metric label="当前分组" value={latestGroup ? `第 ${latestGroup.number} 组` : "待开始"} note={latestGroup ?
+        `常规局 ${latestGroup.result.regularCompleted}/${latestGroup.regularCount}` : "准备好就开始"} />
+      <Metric label="已记录对局" value={roomRecordedRounds.length} note="积分归属实际参赛者" />
+      <Metric label="已进行分组" value={roomGroups.length} note="每组单独结算胜负" />
+    </div>
+    <section className="panel gouji-room-progress"><div className="section-title"><div><h2>当前分组与录分</h2>
+      <p className="hint">按走科顺序点击姓名，核对后保存。</p></div></div>
+      {latestGroup ? <button className="gouji-progress-link" onClick={() => { setGroupId(latestGroup.id); setView("settlement"); }}>
+        <span><strong>第{latestGroup.number}组 · {latestGroup.result.status === "settled" ? "已结算" : "进行中"}</strong>
+          <small>常规局 {latestGroup.result.regularCompleted}/{latestGroup.regularCount} ·
+            {labels.a} {scoreText(latestGroup.result.federationScores.a)} / {labels.b} {scoreText(latestGroup.result.federationScores.b)}</small></span>
+        <span className="arrow">{latestGroup.result.status === "settled" ? "查看结算 →" : "继续录分 →"}</span>
+      </button> : <p className="hint">尚未开始分组，点击右上角“开始新组”即可录分。</p>}
     </section>
-    <div className="gouji-toolbar"><button onClick={() => setView("schemes")}>积分方案</button>
-      {room.status !== "ended" && <button onClick={() => void run("gouji.room.status", {
-        roomId: room.id, status: room.status === "active" ? "paused" : "active",
-      }, "房间状态已更新")}>{room.status === "active" ? "暂停房间" : "恢复房间"}</button>}
-      {room.status !== "ended" && <button onClick={() => { if (window.confirm("结束房间后不能新增组或局，历史仍可修订。"))
-        void run("gouji.room.status", { roomId: room.id, status: "ended" }, "房间已结束"); }}>结束房间</button>}</div>
-    {room.status !== "ended" && <details className="panel"><summary>房间设置</summary><RoomSettings key={`${room.id}:${room.scheme.id}:${room.scheme.version}:${room.regularCount}`}
-      room={room} schemes={data.schemes} onSave={input => void run("gouji.room.config", { roomId: room.id, ...input }, "后续分组配置已保存")} /></details>}
-    <h2 className="spacious">分组历史</h2>
-    <details className="panel"><summary>本房间参赛者累计积分与组结果</summary>
-      {goujiPlayerHistory(data, room.id).map(record => <p key={record.playerId}>
-        {playerName(record.playerId)} · {record.playedRounds}局 · 积分 {scoreText(record.points)} ·
-        {record.groups}组（{record.wins}胜 / {record.draws}平 / {record.losses}负）</p>)}
+    <section className="gouji-room-lineup"><div className="section-title spacious"><h2>本局上场阵容</h2>
+      <span className="muted">六人 · 两个联邦</span></div>
+      <div className="gouji-federation-grid">{(["a", "b"] as const).map(federation =>
+        <article className={`gouji-federation-card gouji-federation-${federation}`} key={federation}>
+          <div className="section-title"><h3>{labels[federation]}</h3><span>3 人</span></div>
+          <div className="gouji-member-list">{currentLineup.filter(item => item.federation === federation).map((item, index) =>
+            <div key={item.playerId}><Avatar name={playerName(item.playerId)} index={federation === "a" ? index : index + 3} />
+              <strong>{playerName(item.playerId)}</strong><small>{index + 1} 号位</small></div>)}</div>
+        </article>)}</div>
+    </section>
+    <div className="gouji-room-functions"><section className="panel gouji-function-card"><h2>人员与换人</h2>
+      <p className="hint">下一局沿用当前阵容，换人后历史积分仍归原参赛者。</p>
+      {room.status === "active" && <details><summary>局间换人</summary><LineupPicker value={lineup.some(item => item.playerId) ? lineup : currentLineup}
+        onChange={setLineup} players={data.players} /><button className="primary" onClick={() => void run("gouji.room.lineup", {
+          roomId: room.id, participants: lineup.some(item => item.playerId) ? lineup : currentLineup,
+        }, "上场名单已更新，历史积分仍归原参赛者").then(result => { if (result.ok) setLineup(blankLineup()); })}>
+          确认下一局阵容</button></details>}
+      <details><summary>查看换人记录</summary>{room.lineups.map(item => <p key={item.version}>
+        {timeLabel(item.changedAt)} · 第{item.groupNumber}组 ·
+        {item.participants.map(player => `${playerName(player.playerId)}（${labels[player.federation]}）`).join("、")}</p>)}</details>
+    </section><section className="panel gouji-function-card"><h2>房间设置</h2>
+      <p className="hint">方案和局数调整只影响后续新组。</p>
+      <div className="gouji-toolbar"><button onClick={openSchemes}>积分方案</button>
+        {room.status !== "ended" && <button onClick={() => void run("gouji.room.status", {
+          roomId: room.id, status: room.status === "active" ? "paused" : "active",
+        }, "房间状态已更新")}>{room.status === "active" ? "暂停房间" : "恢复房间"}</button>}
+        {room.status !== "ended" && <button onClick={() => { if (window.confirm("结束房间后不能新增组或局，历史仍可修订。"))
+          void run("gouji.room.status", { roomId: room.id, status: "ended" }, "房间已结束"); }}>结束房间</button>}</div>
+      {room.status !== "ended" && <details><summary>调整房间设置</summary><RoomSettings
+        key={`${room.id}:${room.scheme.id}:${room.scheme.version}:${room.regularCount}`}
+        room={room} schemes={data.schemes} onSave={input => void run("gouji.room.config", {
+          roomId: room.id, ...input,
+        }, "后续分组配置已保存")} /></details>}
+    </section></div>
+    <details className="panel gouji-history-entry"><summary>分组历史 <span className="badge">{roomGroups.length} 组</span></summary>
+      <p className="hint">先选择分组，再查看组内各局、修订与删除记录。</p>
+      <div className="gouji-history-list">{roomGroups.length ? [...roomGroups].reverse().map(item =>
+        <button className="gouji-group-card" key={item.id} onClick={() => { setGroupId(item.id); setView("settlement"); }}>
+          <strong>第{item.number}组 · {item.result.status === "settled" ?
+            item.result.outcome === "draw" ? "平局" : `${labels[item.result.outcome!]}获胜` : "进行中"}</strong>
+          <span>{labels.a} {scoreText(item.result.federationScores.a)} · {labels.b} {scoreText(item.result.federationScores.b)}</span>
+          <small>常规局 {item.result.regularCompleted}/{item.regularCount} · 加赛计分 {item.result.extraCompleted}</small>
+        </button>) : <Empty title="暂无分组历史">开始第一组后，记录会出现在这里。</Empty>}</div>
+      <details className="gouji-history-points"><summary>参赛者累计积分与组结果</summary>
+        {goujiPlayerHistory(data, room.id).map(item => <p key={item.playerId}>
+          {playerName(item.playerId)} · {item.playedRounds}局 · 积分 {scoreText(item.points)} ·
+          {item.groups}组（{item.wins}胜 / {item.draws}平 / {item.losses}负）</p>)}
+      </details>
     </details>
-    {roomGroups.length ? [...roomGroups].reverse().map(g => <button className="panel gouji-group-card" key={g.id}
-      onClick={() => { setGroupId(g.id); setView("settlement"); }}>
-      <strong>第{g.number}组 · {g.result.status === "settled" ? g.result.outcome === "draw" ? "平局" : `${labels[g.result.outcome!]}获胜` : "进行中"}</strong>
-      <span>{labels.a} {scoreText(g.result.federationScores.a)} · {labels.b} {scoreText(g.result.federationScores.b)}</span>
-      <small>常规局 {g.result.regularCompleted}/{g.regularCount} · 加赛计分 {g.result.extraCompleted}
-        {g.result.extraRecorded > g.result.extraCompleted ? ` · 历史保留 ${g.result.extraRecorded - g.result.extraCompleted}` : ""}</small></button>) :
-      <Empty title="尚未开始分组">点击“开始新组”后记录第一局。</Empty>}
   </>;
   if (view === "settlement" && group && room) {
     const regular = groupRounds.filter(r => r.kind === "regular" && !r.revokedAt);

@@ -66,7 +66,7 @@ try {
   await page.goto(origin);
   await page.locator(".catalog-game-card").filter({ hasText: "够级" }).click();
   await page.getByRole("heading", { name: "够级", exact: true }).waitFor();
-  await page.getByRole("button", { name: /浏览器够级房间/ }).click();
+  await page.locator(".gouji-app .room-card").filter({ hasText: "浏览器够级房间" }).click();
   await page.getByRole("button", { name: /第1组/ }).click();
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
   const buttons = page.locator(".gouji-player-buttons button");
@@ -84,7 +84,7 @@ try {
   assert.equal(writes[0].payload.input.openings[ids[0]], "open");
   await page.getByRole("button", { name: /返回房间/ }).click();
   await page.getByRole("button", { name: /返回够级/ }).click();
-  await page.getByRole("button", { name: /对头结果房间/ }).click();
+  await page.locator(".gouji-app .room-card").filter({ hasText: "对头结果房间" }).click();
   await page.getByRole("button", { name: /第1组/ }).click();
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
   for (let i = 0; i < 6; i++) await page.locator(".gouji-player-buttons button").nth(i).click();
