@@ -25,7 +25,7 @@ export function statistics(rounds: Round[], ids: string[]): Stats[] {
           s.wins++;
         else s.losses++;
       }
-      s.winRate = s.played ? Math.round((s.wins / s.played) * 100) : 0;
+      s.winRate = s.played ? Math.round(((s.wins + s.draws * .5) / s.played) * 100) : 0;
       return s;
     })
     .sort((a, b) => b.points - a.points || b.wins - a.wins);

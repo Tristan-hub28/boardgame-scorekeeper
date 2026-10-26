@@ -110,7 +110,7 @@ test("月榜北京时间月边界、跨年边界准确，总榜包含所有月�
   assert.deepEqual(rankPlayers(db.rounds, "points", "2020-01"), []);
 });
 
-test("登基忠诚按身份统计，与胜负无关；独保两项各一次而场次仅一次", () => {
+test("登基忠诚按真实身份统计；独保无侍卫，场次仍只计一次", () => {
   const { db, ids } = fixture();
   assert.deepEqual(
     new Set(
@@ -126,12 +126,11 @@ test("登基忠诚按身份统计，与胜负无关；独保两项各一次而�
         .filter((r) => r.rank === 1)
         .map((r) => r.playerId),
     ),
-    new Set([ids[1], ids[2], ids[4]]),
+    new Set([ids[1], ids[4]]),
   );
-  const solo = rankPlayers(db.rounds, "guardCount", "2026-10")[0];
-  assert.equal(solo.playerId, ids[2]);
+  const solo = rankPlayers(db.rounds, "guardCount", "2026-10").find(row => row.playerId === ids[2])!;
   assert.equal(solo.emperorCount, 1);
-  assert.equal(solo.guardCount, 1);
+  assert.equal(solo.guardCount, 0);
   assert.equal(solo.played, 1);
   assert.equal(solo.draws, 1);
 });

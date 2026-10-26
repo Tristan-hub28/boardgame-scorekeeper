@@ -18,9 +18,10 @@
 | 应用状态协调 | `src/app/useAppController.ts` | 会话恢复、快照、写入/刷新互斥、过期、409 冲突、同请求重试、导航及导入/删除锁。依赖注入的 ApplicationApi、Web 下载和待确认删除恢复，不实现计分。状态仍随 App 挂载，未引入全局 store。 |
 | 登录 UI | `src/modules/auth/LoginGate.tsx` | 密码输入、状态和重试展示，通过回调连接 controller；不访问数据库。 |
 | 游戏目录 | `src/modules/game-catalog/{registry,GameCatalogPage,GamePreviewPage,GameTypeField,catalog.css}` | `registry` 分开登记可玩游戏与只读预告；保皇和够级分别进入自己的房间流程，其他游戏仍为预告。保皇房间表单仍固定展示保皇类型。目录自身不写服务端。 |
-| 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。本阶段未修改。 |
+| 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。v1.6.0 仅修正排行榜的独保侍卫次数与平局胜率口径。 |
 | 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
 | 够级核心与 Web UI | `src/games/gouji/{core,ui,model,backup,history}.ts(x)` | 独立六人计分、组结算、玩家历史、够级备份及录分/分组页面；不导入保皇计分或排行。核心仅依赖自身纯类型。 |
+| 多游戏排行榜 | `src/modules/rankings/statistics.ts`、`RankingsPage.tsx`、`rankings.css` | 从保皇有效局与够级有效局/已结算组重算分游戏积分、综合胜率、真实身份次数和固定三人团队胜率；页面通过现有受认证的 `/api/data` 与 `/api/gouji/data` 读取，不新增持久化排行。 |
 | 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
 | 房间展示 / 恢复 | `src/modules/rooms/RoomCard.tsx`、`presentation.ts`、`pending-delete.ts` | RoomSummary 为名称、类型、状态、时间的展示投影；参与者是任意长度列表。删除待确认信息保留原 sessionStorage 键和校验。 |
 | 数据管理 | `src/modules/data-management/DataManagement.tsx`、`backup.ts`、`import-plan.ts` | UI 依赖 DataManagementApi；备份校验、版本引用、差异和恢复计划供前后端调用。纯校验/计划不依赖 UI、HTTP、数据库；当前格式仍是保皇全局快照。 |
@@ -70,7 +71,7 @@ controller 是 Web 协调器，不是小程序可直接复用的状态库。保�
 
 先读 `src/modules/game-catalog/registry.ts`、`GameTypeField.tsx`，再读 `src/app/App.tsx`、`src/app/useAppController.ts` 的导航片段、`src/games/baohuang/ui/RoomPage.tsx` 的返回按钮及 `src/styles.css` 的卡片/响应式规则。完整交互和预计文件清单见 [游戏分类 UI 方案](docs/game-catalog-ui-plan.md)。
 
-登录后“房间”先进入游戏分类；保皇和够级卡片分别进入现有保皇流程与够级流程。其他预告游戏不得进入可玩注册、创建房间命令、Database、SQL 或积分统计。保皇旧 `Database` 快照仍只保存保皇房间、方案和局；够级通过独立 `/api/gouji/data` 读取，双方共用玩家 ID、认证、revision 与事务。现有保皇排行榜模块与 `/api/leaderboard` 不读取够级数据，本期没有多游戏排行榜集成。
+登录后“房间”先进入游戏分类；保皇和够级卡片分别进入现有保皇流程与够级流程。其他预告游戏不得进入可玩注册、创建房间命令、Database、SQL 或积分统计。保皇旧 `Database` 快照仍只保存保皇房间、方案和局；够级通过独立 `/api/gouji/data` 读取，双方共用玩家 ID、认证、revision 与事务。v1.6.0 排行榜在客户端重算两个数据源；旧 `/api/leaderboard` 维持保皇专属兼容响应，不包含够级数据。
 
 原生 PostgreSQL 的隔离环境、API、事务、权限、登录、积分、历史及备份恢复验证步骤见[兼容性测试计划](docs/native-postgres-compatibility-plan.md)。计划尚未执行；当前 PGlite 结果不能替代原生数据库验收。
 

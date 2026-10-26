@@ -16,7 +16,7 @@ import { Leaderboard } from "../games/baohuang/ui/Leaderboard";
 import { RoomForm, MembersForm, SettingsForm } from "../games/baohuang/ui/RoomForms";
 import { SchemeEditor } from "../games/baohuang/ui/SchemeEditor";
 import { RoundEditor } from "../games/baohuang/ui/RoundEditor";
-import { RankingsPage } from "../games/baohuang/ui/RankingsPage";
+import { RankingsPage } from "../modules/rankings/RankingsPage";
 import { DataManagement } from "../modules/data-management/DataManagement";
 import { RoomDeleteDialog, RoomRename } from "../modules/rooms/RoomManagement";
 import { RoomCard } from "../modules/rooms/RoomCard";
@@ -460,7 +460,7 @@ export default function App() {
         {page.kind === "rankings" && (
           <RankingsPage
             db={db}
-            onProfile={(id) => go({ kind: "profile", id })}
+            api={api}
           />
         )}
         {page.kind === "players" && (

@@ -7,6 +7,8 @@ import type { RoundInput } from "../src/games/gouji/core/types";
 import { makeGoujiBackup, parseGoujiBackup } from "../src/games/gouji/backup";
 import { defaultScheme } from "../src/games/gouji/core/rules";
 import { goujiPlayerHistory } from "../src/games/gouji/history";
+import { buildRankingSnapshot } from "../src/modules/rankings/statistics";
+import { emptyDatabase } from "../src/domain/store";
 
 test("isolated database persists real lineup, group result, revision, revocation and replacement", async () => {
   const { engine, client } = await localDatabase();
@@ -38,6 +40,9 @@ test("isolated database persists real lineup, group result, revision, revocation
     let data = await loadGoujiData(client);
     assert.equal(data.groups[0].result.status, "settled");
     assert.equal(data.groups[0].result.players.length, 7);
+    let standings = buildRankingSnapshot(emptyDatabase(), data);
+    assert.equal(standings.teams.length, 1, "swapped A is excluded; unchanged B remains eligible");
+    assert.equal(standings.players.find(row => row.playerId === ids[6])?.gouji.played, 1);
     await assert.rejects(() => applyGoujiCommand(client, { action: "gouji.group.config", payload: {
       groupId, regularCount: 1, reason: "缩短局数",
     } }));
@@ -53,6 +58,9 @@ test("isolated database persists real lineup, group result, revision, revocation
     assert.equal(data.groups[0].result.status, "in-progress");
     assert.equal(data.groups[0].result.players.length, 0);
     assert.equal(goujiPlayerHistory(data, roomId).find(row => row.playerId === ids[6])?.playedRounds, undefined);
+    standings = buildRankingSnapshot(emptyDatabase(), data);
+    assert.equal(standings.teams.length, 0);
+    assert.equal(standings.players.find(row => row.playerId === ids[0])?.gouji.played, 0);
     const replacementId = (await applyGoujiCommand(client, { action: "gouji.round.save", payload: {
       groupId, kind: "regular", slot: 2, input: secondInput,
     } })).entityId!;
@@ -61,6 +69,9 @@ test("isolated database persists real lineup, group result, revision, revocation
     assert.equal(data.groups[0].result.status, "settled");
     assert.equal(data.rounds.length, 3);
     assert.equal(goujiPlayerHistory(data, roomId).find(row => row.playerId === ids[6])?.groups, 1);
+    standings = buildRankingSnapshot(emptyDatabase(), data);
+    assert.equal(standings.teams.length, 1);
+    assert.equal(standings.players.find(row => row.playerId === ids[6])?.gouji.played, 1);
     const nextGroupId = (await applyGoujiCommand(client, { action: "gouji.group.create", payload: { roomId } })).entityId!;
     await applyGoujiCommand(client, { action: "gouji.group.config", payload: {
       groupId: nextGroupId, regularCount: 1, reason: "本组约定一局",
@@ -82,6 +93,7 @@ test("isolated database persists real lineup, group result, revision, revocation
       await applyGoujiCommand(restored.client, { action: "gouji.group.delete", payload: { groupId, reason: "整组作废" } });
       const deleted = await loadGoujiData(restored.client);
       assert.equal(goujiPlayerHistory(deleted, roomId).length, 0);
+      assert.equal(buildRankingSnapshot(emptyDatabase(), deleted).players.length, 0);
     } finally { await restored.engine.close(); }
   } finally { await engine.close(); }
 });

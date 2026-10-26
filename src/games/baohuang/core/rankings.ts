@@ -42,8 +42,8 @@ export function rankPlayers(
   );
   for (const r of effective) {
     roles.get(r.emperorId)!.emperorCount++;
-    // A solo round counts once for each identity, but once as a played round.
-    roles.get(r.guardId)!.guardCount++;
+    // In solo play guardId repeats emperorId as a wire sentinel; no guard took part.
+    if (r.guardId !== r.emperorId) roles.get(r.guardId)!.guardCount++;
   }
   const rows: RankingEntry[] = statistics(effective, ids).map((s) => ({
     ...s,
@@ -52,7 +52,7 @@ export function rankPlayers(
   }));
   const compare = (a: RankingEntry, b: RankingEntry) =>
     kind === "winRate"
-      ? b.wins * a.played - a.wins * b.played
+      ? (2 * b.wins + b.draws) * a.played - (2 * a.wins + a.draws) * b.played
       : b[kind] - a[kind];
   rows.sort(
     (a, b) =>

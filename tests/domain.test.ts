@@ -325,7 +325,7 @@ test("标准模式精确基础分，忽略综合参数；三种结果转化为�
   for (const s of statistics(db.rounds, ids.slice(0, 5)))
     assert.deepEqual(
       [s.played, s.wins, s.losses, s.draws, s.winRate, s.points],
-      [3, 1, 1, 1, 33, 0],
+      [3, 1, 1, 1, 50, 0],
     );
 });
 test("综合模式计算基础、名次、角色特殊调整和倍率", () => {

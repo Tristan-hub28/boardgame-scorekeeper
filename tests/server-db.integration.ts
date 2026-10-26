@@ -7,11 +7,13 @@ import { loadDatabase, saveChanges } from "../server/database";
 import { localDatabase } from "./local-database";
 import { executeCommand, type WriteCommandRequest } from "../server/http";
 import { rankPlayers } from "../src/domain/rankings";
+import { buildRankingSnapshot } from "../src/modules/rankings/statistics";
 import type { Scheme } from "../src/domain/types";
 
 // This test uses one PostgreSQL transaction and always rolls it back. It must
 // never use a production site session, and it leaves no players or auth rows.
 test("Supabase API business and auth integration, rolled back", async () => {
+  const noGouji = { revision: 0, players: [], schemes: [], rooms: [], groups: [], rounds: [] };
   process.env.APP_ORIGIN = "http://localhost:5173";
   process.env.AUTH_SECRET = randomBytes(32).toString("hex");
   process.env.ACCESS_PASSWORD_HASH = await createPasswordHash("integration-only password 1234");
@@ -69,11 +71,13 @@ test("Supabase API business and auth integration, rolled back", async () => {
     assert.deepEqual(beforeRevoke.rounds.find((r) => r.id === roundId)?.order, corrected);
     assert.equal(beforeRevoke.rounds.find((r) => r.id === roundId)?.revisions.length, 1);
     assert.equal(rankPlayers(beforeRevoke.rounds.filter((r) => r.roomId === roomId), "points").length, 5);
+    assert.equal(buildRankingSnapshot(beforeRevoke, noGouji).players.length, 5);
     await command("round.revoke", { roundId, reason: "测试撤销" });
     await flushConstraints();
     const afterRevoke = await loadDatabase(client);
     assert.equal(afterRevoke.rounds.find((r) => r.id === roundId)?.revokeReason, "测试撤销");
     assert.equal(rankPlayers(afterRevoke.rounds.filter((r) => r.roomId === roomId), "points").length, 0);
+    assert.equal(buildRankingSnapshot(afterRevoke, noGouji).players.length, 0);
     const replacementId = (await command("player.add", { name: "replacement" })).result.entityId!;
     const replacementIds = [...ids.slice(0, 4), replacementId];
     await command("room.replacePlayers", { roomId, playerIds: replacementIds });

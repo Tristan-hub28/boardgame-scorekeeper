@@ -1,0 +1,73 @@
+.multi-rankings { min-width: 0; }
+.multi-rankings .page-heading { margin-bottom: 26px; }
+.ranking-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ranking-games button { display: grid; gap: 5px; min-width: 0; padding: 18px 20px; text-align: left; border-radius: 14px; }
+.ranking-games button.selected { background: #edf3ff; border-color: #9bbaf6; color: #245bba; }
+.ranking-games strong { font-size: 15px; overflow-wrap: anywhere; }
+.ranking-games small { color: #8492a5; font-size: 11px; overflow-wrap: anywhere; }
+.ranking-board-tabs { display: flex; flex-wrap: wrap; gap: 9px; margin-bottom: 18px; }
+.ranking-board-tabs button { min-height: 40px; padding: 9px 17px; border-radius: 10px; font-size: 13px; }
+.ranking-board-tabs button.selected { background: #edf3ff; color: #245bba; border-color: #a7c1ef; font-weight: 700; }
+.ranking-main { min-width: 0; padding: 0 23px 12px; }
+.ranking-main-header { padding: 23px 0 19px; margin: 0; border-bottom: 1px solid #e9edf3; gap: 12px; }
+.ranking-main-header h2 { margin: 6px 0; }
+.ranking-main-header .hint { margin: 0; }
+.ranking-main .empty { border: 0; }
+.ranking-state { min-height: 170px; display: grid; place-content: center; justify-items: center; color: #74839a; text-align: center; }
+.ranking-list.leaderboard { display: grid; width: 100%; min-width: 0; }
+.ranking-item { min-width: 0; border-bottom: 1px solid #edf0f5; }
+.ranking-item:last-child { border: 0; }
+.ranking-entry { display: grid; grid-template-columns: 34px 43px minmax(0, 1fr) minmax(140px, 1.3fr) 16px;
+  align-items: center; gap: 14px; width: 100%; min-width: 0; min-height: 88px; padding: 14px 5px;
+  border: 0; background: transparent; text-align: left; border-radius: 0; }
+.ranking-entry:hover, .ranking-entry:focus-visible { background: #f7faff; }
+.ranking-entry .global-rank { display: grid; place-items: center; width: 31px; height: 31px; font-size: 13px; }
+.ranking-entry .global-rank.place-1 { background: #e9f0ff; color: #2764ce; font-weight: 700; }
+.ranking-entry .global-rank.place-2, .ranking-entry .global-rank.place-3 { background: #f0f3f8; color: #627998; font-weight: 700; }
+.ranking-person { min-width: 0; display: grid; gap: 3px; }
+.ranking-person strong, .ranking-team-names strong { min-width: 0; overflow-wrap: anywhere; font-size: 14px; }
+.ranking-person small { color: #96a1b0; font-size: 10px; }
+.ranking-entry-data { min-width: 0; display: grid; justify-items: end; gap: 5px; text-align: right; }
+.ranking-entry-data strong { max-width: 100%; overflow-wrap: anywhere; color: #3565a4; font-size: 21px; font-variant-numeric: tabular-nums; }
+.ranking-entry-data small { max-width: 100%; overflow-wrap: anywhere; color: #8996a8; font-size: 11px; }
+.ranking-chevron { color: #9da9b8; font-size: 19px; text-align: center; }
+.ranking-team-names { display: flex; flex-wrap: wrap; gap: 5px 12px; min-width: 0; grid-column: 2 / 4; }
+.ranking-detail { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 10px; padding: 0 5px 17px 48px; }
+.ranking-detail > div { min-width: 0; display: grid; align-content: start; gap: 6px; padding: 14px;
+  border: 1px solid #e8edf5; border-radius: 11px; background: #f8fafd; }
+.ranking-detail span { color: #7d8ca2; font-size: 11px; }
+.ranking-detail strong { overflow-wrap: anywhere; font-size: 17px; }
+.ranking-detail small { overflow-wrap: anywhere; color: #8d9bad; font-size: 11px; }
+.ranking-footnote { margin: 18px 3px; max-width: 920px; color: #8290a3; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
+@media (max-width: 760px) {
+  .ranking-games { gap: 8px; }
+  .ranking-games button { padding: 14px 11px; }
+  .ranking-games strong { font-size: 13px; }
+  .ranking-main { padding: 0 15px 8px; }
+  .ranking-entry { grid-template-columns: 27px 35px minmax(0, 1fr) minmax(105px, 1.2fr) 12px; gap: 8px; }
+  .ranking-entry .global-rank { width: 27px; height: 27px; }
+  .ranking-entry .avatar { width: 35px; height: 35px; }
+  .ranking-entry-data strong { font-size: 17px; }
+  .ranking-team-names { gap: 3px 7px; }
+  .ranking-detail { padding-left: 0; }
+}
+@media (max-width: 600px) {
+  .ranking-entry { grid-template-columns: 26px 34px minmax(0, 1fr) 14px; row-gap: 4px; }
+  .ranking-entry .global-rank { grid-column: 1; grid-row: 1; }
+  .ranking-entry .avatar { grid-column: 2; grid-row: 1; }
+  .ranking-person, .ranking-team-names { grid-column: 3; grid-row: 1; }
+  .ranking-team-names { grid-column: 2 / 4; }
+  .ranking-entry-data { grid-column: 3; grid-row: 2; justify-items: start; text-align: left; }
+  .ranking-team-names + .ranking-entry-data { grid-column: 2 / 4; }
+  .ranking-chevron { grid-column: 4; grid-row: 1; }
+}
+@media (max-width: 390px) {
+  .ranking-games small { font-size: 10px; }
+  .ranking-board-tabs button { padding: 8px 12px; font-size: 12px; }
+  .ranking-entry { grid-template-columns: 24px 29px minmax(0, 1fr) 10px; gap: 6px; }
+  .ranking-entry .global-rank { width: 23px; height: 25px; font-size: 11px; }
+  .ranking-entry .avatar { width: 29px; height: 29px; }
+  .ranking-person strong, .ranking-team-names strong { font-size: 12px; }
+  .ranking-entry-data strong { font-size: 16px; }
+  .ranking-entry-data small { font-size: 10px; }
+}
