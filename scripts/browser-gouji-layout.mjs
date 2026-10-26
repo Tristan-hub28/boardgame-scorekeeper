@@ -87,7 +87,7 @@ try {
   await page.evaluate(() => {
     const nickname = "超长昵称".repeat(22);
     const player = document.querySelector(".gouji-player-name");
-    const rank = document.querySelector(".gouji-ranks strong");
+    const rank = document.querySelector(".gouji-rank-slots strong");
     if (player) player.textContent = nickname;
     if (rank) rank.textContent = nickname;
   });

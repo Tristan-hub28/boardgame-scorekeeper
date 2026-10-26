@@ -1,14 +1,19 @@
 // Isolated UI flow: API responses are held in memory; no cloud database is used.
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
+import { join } from "node:path";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { emptyDatabase } from "../src/domain/store.ts";
 import { defaultScheme, calculateRound, settleGroup } from "../src/games/gouji/core/rules.ts";
 
-const origin = "http://127.0.0.1:5178";
+const port = Number(process.env.GOUJI_TEST_PORT || 5187);
+const origin = `http://127.0.0.1:${port}`;
+const captureDir = process.argv[2];
+if (captureDir) await mkdir(captureDir, { recursive: true });
 const vite = await createServer({ configFile: false, cacheDir: `test-results/vite-gouji-${process.pid}`,
-  server: { host: "127.0.0.1", port: 5178, strictPort: true } });
+  server: { host: "127.0.0.1", port, strictPort: true } });
 let browser;
 try {
   await vite.listen();
@@ -17,6 +22,17 @@ try {
   const context = await browser.newContext({ viewport: { width: 1280, height: 900 }, locale: "zh-CN" });
   await context.addCookies([{ name: "scorekeeper_session", value: "gouji-test", url: origin }]);
   const page = await context.newPage();
+  const noOverflow = async label => {
+    const { width, pageWidth } = await page.evaluate(() => ({ width: innerWidth,
+      pageWidth: document.documentElement.scrollWidth }));
+    assert.ok(pageWidth <= width + 1, `${label}: horizontal overflow ${pageWidth} > ${width}`);
+  };
+  const capture = async (name, fullPage = false) => {
+    if (!captureDir) return;
+    await page.addStyleTag({ content: ".toast { display: none !important; }" });
+    await page.evaluate(() => window.scrollTo(0, 0));
+    await page.screenshot({ path: join(captureDir, name), fullPage });
+  };
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const ids = Array.from({ length: 6 }, () => randomUUID());
@@ -68,14 +84,73 @@ try {
   await page.getByRole("heading", { name: "够级", exact: true }).waitFor();
   await page.locator(".gouji-app .room-card").filter({ hasText: "浏览器够级房间" }).click();
   await page.getByRole("button", { name: /第1组/ }).click();
+  await page.getByRole("heading", { name: "本组进行中" }).waitFor();
+  await noOverflow("PC group");
+  await capture("01-group-pc.png", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow("mobile group");
+  await capture("02-group-mobile.png", true);
+  await page.evaluate(() => {
+    const name = "超长房间名称".repeat(18);
+    document.querySelector(".gouji-app .page-heading .eyebrow").textContent = name;
+    document.querySelector(".gouji-group-facts strong:last-child").textContent = "超长方案说明".repeat(18);
+  });
+  for (const width of [390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noOverflow(`long text group ${width}`);
+  }
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
   const buttons = page.locator(".gouji-player-buttons button");
   for (let i = 0; i < 6; i++) await buttons.nth(i).click();
-  assert.match(await page.locator(".gouji-ranks").innerText(), /头科.*玩家1.*大落.*玩家6/s);
+  assert.match(await page.locator(".gouji-rank-slots").innerText(), /头科.*玩家1.*大落.*玩家6/s);
+  await noOverflow("PC round");
+  await capture("03-round-pc.png", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow("mobile round");
+  await capture("04-round-mobile.png", true);
+  const originalRule = await page.locator(".gouji-rule-note").innerText();
+  await page.evaluate(() => {
+    const nickname = "超长昵称".repeat(24);
+    document.querySelector(".gouji-player-name").textContent = nickname;
+    document.querySelector(".gouji-rank-slots strong").textContent = nickname;
+    document.querySelector(".gouji-rule-note").textContent = "超长方案说明".repeat(24);
+  });
+  for (const width of [768, 390, 320]) {
+    await page.setViewportSize({ width, height: 844 });
+    await noOverflow(`long text round ${width}`);
+  }
+  await page.locator(".gouji-rule-note").evaluate((element, value) => { element.textContent = value; }, originalRule);
+  await page.setViewportSize({ width: 1280, height: 900 });
   await buttons.first().click();
   await page.getByRole("button", { name: "◉ 开点" }).click();
-  await page.getByRole("button", { name: /烧牌／反烧成功/ }).click();
+  await page.getByRole("button", { name: "＋ 烧牌成功" }).click();
+  await capture("05-special-pc.png");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow("mobile special");
+  await capture("06-special-mobile.png");
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noOverflow("narrow mobile special");
+  await page.setViewportSize({ width: 390, height: 844 });
+  const modal = page.getByRole("dialog", { name: /特殊积分/ });
+  assert.ok(await modal.evaluate(element => element.scrollHeight <= element.clientHeight ||
+    getComputedStyle(element).overflowY === "auto"), "special modal should scroll internally when needed");
+  await modal.getByRole("button", { name: "＋ 其他调整" }).click();
+  await modal.getByLabel("调整原因").fill("赛后确认的额外分值说明".repeat(10));
+  await noOverflow("mobile conditional editor");
+  await modal.getByRole("button", { name: "取消" }).click();
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await modal.getByRole("button", { name: "完成" }).click();
+  assert.equal(await page.locator(".gouji-score-row").count(), 6);
   await page.getByRole("button", { name: "核对本局" }).click();
+  assert.equal(await page.locator(".gouji-score-row").count(), 6);
+  await capture("07-preview-pc.png", true);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await noOverflow("mobile score preview");
+  await capture("08-preview-mobile.png", true);
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noOverflow("narrow mobile score preview");
+  await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "确认本局" }).click();
   await page.getByRole("heading", { name: "甲联邦获胜" }).waitFor();
   assert.equal(writes.length, 1);

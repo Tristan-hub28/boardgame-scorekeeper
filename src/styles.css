@@ -1867,3 +1867,159 @@ main {
   .gouji-progress-link { align-items: flex-start; flex-direction: column; }
   .gouji-function-card, .gouji-room-progress, .gouji-history-entry { padding-left: 16px; padding-right: 16px; }
 }
+
+/* Gouji secondary pages use the same step, rank and player patterns as Bao Huang. */
+.gouji-round-form { max-width: 1160px; }
+.gouji-rule-note { margin: 0; overflow-wrap: anywhere; }
+.gouji-step-card {
+  min-width: 0;
+  padding: 24px 28px;
+  border: 1px solid #e5eaf2;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: 0 8px 24px #27395805;
+}
+.gouji-step-card > .section-title { margin-bottom: 16px; gap: 12px; }
+.gouji-step-card > .section-title h2 { display: flex; align-items: center; gap: 5px; min-width: 0; }
+.gouji-step-card > .hint { margin: 0 0 18px; }
+.gouji-step-card .gouji-federation-card { padding: 16px; }
+.gouji-step-card .gouji-member-list { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.gouji-step-card .gouji-member-list > div { flex-direction: column; align-items: flex-start; padding: 12px; }
+.gouji-step-card .gouji-member-list strong { width: 100%; font-size: 13px; }
+.gouji-step-card .gouji-member-list small { font-size: 11px; }
+.gouji-secondary-details { margin-top: 16px; padding-top: 14px; border-top: 1px solid #e9edf4; }
+.gouji-secondary-details > summary { cursor: pointer; color: #5e718e; font-size: 13px; font-weight: 600; }
+.gouji-secondary-details[open] > summary { margin-bottom: 14px; }
+.gouji-rank-slots { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; margin: 0 0 16px; }
+.gouji-rank-slots > div { min-width: 0; min-height: 92px; justify-content: center; padding: 13px 8px; border-radius: 12px; }
+.gouji-rank-slots span { font-size: 12px; }
+.gouji-rank-slots strong { font-size: 14px; max-width: 100%; }
+.gouji-player-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
+.gouji-player-buttons button { flex-direction: column; align-items: center; justify-content: center; min-height: 136px;
+  padding: 13px 8px; gap: 8px; text-align: center; border-radius: 12px; }
+.gouji-player-buttons button.placed { border-color: #dae2ed; background: #f8fafc; }
+.gouji-player-buttons button.placed .avatar { opacity: .6; }
+.gouji-player-buttons strong { width: 100%; flex: initial; font-size: 13px; font-weight: 600; }
+.gouji-player-buttons small { flex: initial; width: 100%; white-space: normal; font-size: 11px; }
+.gouji-opponents { border: 1px solid #e7edf5; border-radius: 13px; background: #f9fbfe; padding: 16px; margin-bottom: 18px; }
+.gouji-opponents h3 { margin: 0 0 3px; font-size: 15px; }
+.gouji-opponents .hint { margin: 0 0 12px; }
+.gouji-opponent-row { grid-template-columns: minmax(0, 1fr) auto minmax(0, 1.4fr) minmax(0, 1fr); }
+.gouji-opponent-row + .gouji-opponent-row { border-top: 1px solid #e7edf5; padding-top: 10px; }
+.gouji-opponent-row > span { color: #8b99ab; font-size: 12px; }
+.gouji-opponent-row select { width: 100%; }
+.gouji-special-summary { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.gouji-special-summary button { display: grid; gap: 5px; min-width: 0; text-align: left; padding: 13px 16px;
+  border-radius: 12px; background: #f9fbfe; }
+.gouji-special-summary button:not(:disabled):hover { background: #eef4ff; border-color: #cadbf7; }
+.gouji-special-summary button:disabled { opacity: .55; }
+.gouji-special-summary small { color: #7e8ca1; font-size: 11px; }
+.gouji-special-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
+.gouji-events { min-width: 0; }
+.gouji-events > .hint { margin: 0 0 15px; }
+.gouji-special-buttons { display: flex; flex-wrap: wrap; gap: 9px; margin: 10px 0; }
+.gouji-special-buttons button { min-width: 0; min-height: 43px; border-radius: 10px; padding: 9px 13px; }
+.gouji-special-buttons button.selected { border-color: #8cafea; background: #eaf2ff; color: #285fb0; }
+.gouji-special-details { padding: 16px; margin: 17px 0; border-radius: 13px; background: #f5f8fd; border: 1px solid #e1eaf7; }
+.gouji-special-details h3 { font-size: 15px; margin: 0 0 12px; }
+.gouji-special-details label { display: grid; gap: 7px; margin: 9px 0; font-size: 12px; color: #526078; }
+.gouji-special-details input, .gouji-special-details select { width: 100%; min-width: 0; background: #fff; }
+.gouji-adjustment-fields { display: grid; grid-template-columns: minmax(0, 130px) minmax(0, 1fr); gap: 12px; }
+.gouji-special-actions { display: flex; justify-content: flex-end; gap: 9px; margin-top: 14px; }
+.gouji-event-list { border-top: 1px solid #e9edf4; margin-top: 18px; padding-top: 15px; }
+.gouji-event-list h3 { margin: 0 0 9px; font-size: 14px; }
+.gouji-event-row { padding: 7px 0; border-bottom: 1px solid #f0f3f7; font-size: 12px; }
+.gouji-event-row button { min-height: 32px; padding: 6px 10px; }
+.gouji-events .form-footer { margin-top: 20px; }
+.gouji-score-teams, .gouji-group-score-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 13px; }
+.gouji-score-teams > div, .gouji-group-score-grid > div { display: grid; gap: 6px; padding: 17px 20px;
+  border: 1px solid #d8e7fc; border-radius: 13px; background: #f1f6ff; min-width: 0; }
+.gouji-score-teams > .gouji-score-team-b, .gouji-group-score-grid > .gouji-score-team-b {
+  border-color: #d5eadf; background: #f0f9f4; }
+.gouji-score-teams span, .gouji-group-score-grid span { color: #6680a7; font-size: 12px; }
+.gouji-score-teams strong, .gouji-group-score-grid strong { font-size: 26px; line-height: 1.2; }
+.gouji-score-team-b span { color: #638c7b; }
+.gouji-score-header, .gouji-score-row { display: grid; grid-template-columns: minmax(0, 1fr) 90px 90px;
+  gap: 14px; align-items: center; }
+.gouji-score-header { color: #8b98a8; border-bottom: 1px solid #e9edf3; margin-top: 17px; padding: 11px 5px; font-size: 11px; }
+.gouji-score-header span:nth-child(n+2) { text-align: right; }
+.gouji-score-entry { border-bottom: 1px solid #eef1f5; min-width: 0; }
+.gouji-score-row { padding: 12px 5px; }
+.gouji-score-row > span:first-child { display: grid; gap: 3px; min-width: 0; }
+.gouji-score-row small { color: #8d9bad; font-size: 11px; }
+.gouji-score-row > :nth-child(n+2) { text-align: right; }
+.gouji-score-row > strong:last-child { font-size: 17px; }
+.gouji-score-detail { margin: 0 5px 10px; }
+.gouji-score-detail summary { cursor: pointer; color: #6982a6; font-size: 11px; }
+.gouji-score-detail p { display: flex; justify-content: space-between; gap: 16px; margin: 7px 0; color: #65758c; font-size: 11px; }
+.gouji-score-empty { padding: 20px; text-align: center; border-radius: 12px; background: #f7f9fc; }
+.gouji-edit-reason { display: grid; gap: 9px; padding: 18px; border: 1px solid #e6ebf2; border-radius: 13px; background: #fff; }
+.gouji-group-overview { padding: 25px 28px; }
+.gouji-group-overview > .section-title { gap: 12px; margin-bottom: 18px; }
+.gouji-group-overview .eyebrow { margin-bottom: 5px; }
+.gouji-group-overview h2 { margin: 0; }
+.gouji-group-facts { display: grid; grid-template-columns: 1fr 1fr minmax(0, 2fr); gap: 1px; margin-top: 17px;
+  overflow: hidden; border: 1px solid #e8edf4; border-radius: 12px; background: #e8edf4; }
+.gouji-group-facts > div { display: grid; align-content: start; gap: 6px; min-width: 0; padding: 14px 17px; background: #fbfcfe; }
+.gouji-group-facts span { color: #8a99ad; font-size: 11px; }
+.gouji-group-facts strong { font-size: 13px; }
+.gouji-group-player-results { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 6px 16px; }
+.gouji-group-player-results p { display: grid; grid-template-columns: minmax(0, 1fr) auto auto; gap: 12px; margin: 0; padding: 10px; border-radius: 9px; background: #f8fafc; font-size: 12px; }
+.gouji-group-history { display: grid; gap: 12px; }
+.gouji-group-history > .section-title { margin-bottom: 0; }
+.gouji-group-history > .section-title .hint { margin: 4px 0 0; }
+.gouji-round-card { padding: 20px 23px; gap: 13px; }
+.gouji-round-card > .section-title { gap: 15px; margin: 0; }
+.gouji-round-card h3 { margin: 0 0 5px; }
+.gouji-round-card small { color: #8b99aa; }
+.gouji-round-total { text-align: right; font-size: 13px; color: #4f6688; }
+.gouji-history-ranks { display: grid; grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 8px; }
+.gouji-history-ranks > div { display: grid; gap: 5px; min-width: 0; padding: 11px; border: 1px solid #e7edf6;
+  border-radius: 10px; background: #f8fafd; }
+.gouji-history-ranks strong { font-size: 12px; }
+.gouji-round-player-results p { display: grid; grid-template-columns: minmax(0, 1fr) 80px minmax(0, 2fr); gap: 10px;
+  align-items: center; margin: 0; padding: 10px 0; border-top: 1px solid #edf1f5; font-size: 12px; }
+.gouji-round-player-results p > span:first-child { display: grid; gap: 3px; }
+.gouji-round-actions { display: flex; flex-wrap: wrap; gap: 10px; }
+.gouji-round-actions .danger { color: #b75a59; }
+.gouji-group-empty { padding: 35px 20px; text-align: center; }
+.gouji-group-empty h3 { margin: 9px 0; }
+.gouji-group-management { padding: 17px 23px; background: #fafbfc; }
+.gouji-group-management > summary { cursor: pointer; color: #64758e; font-size: 13px; font-weight: 600; }
+.gouji-group-danger { border-top: 1px solid #e8edf3; margin-top: 18px; padding-top: 15px; }
+.gouji-group-danger .hint { margin: 0 0 9px; }
+.gouji-round-heading { margin-bottom: 5px; }
+.gouji-round-heading p { max-width: 700px; }
+@media (max-width: 900px) {
+  .gouji-rank-slots, .gouji-player-buttons, .gouji-history-ranks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .gouji-step-card .gouji-member-list { grid-template-columns: 1fr; }
+  .gouji-step-card .gouji-member-list > div { flex-direction: row; align-items: center; }
+}
+@media (max-width: 600px) {
+  .gouji-step-card, .gouji-group-overview { padding: 18px 16px; }
+  .gouji-step-card > .section-title { align-items: flex-start; }
+  .gouji-step-card > .section-title h2 { font-size: 17px; }
+  .gouji-rank-slots, .gouji-player-buttons, .gouji-history-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gouji-rank-slots > div { min-height: 76px; }
+  .gouji-player-buttons button { min-height: 106px; }
+  .gouji-special-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gouji-score-header, .gouji-score-row { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 8px; }
+  .gouji-score-teams > div, .gouji-group-score-grid > div { padding: 13px; }
+  .gouji-score-teams strong, .gouji-group-score-grid strong { font-size: 21px; }
+  .gouji-group-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gouji-group-facts > div:last-child { grid-column: 1 / -1; }
+  .gouji-group-player-results { grid-template-columns: 1fr; }
+  .gouji-round-card { padding: 17px 15px; }
+  .gouji-round-card > .section-title { align-items: flex-start; flex-direction: column; }
+  .gouji-round-total { text-align: left; }
+  .gouji-round-player-results p { grid-template-columns: minmax(0, 1fr) 54px; }
+  .gouji-round-player-results p > small { grid-column: 1 / -1; }
+  .gouji-group-management { padding: 15px; }
+  .gouji-opponent-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .gouji-opponent-row select { grid-column: 1 / -1; }
+}
+@media (max-width: 390px) {
+  .gouji-adjustment-fields { grid-template-columns: 1fr; gap: 0; }
+  .gouji-special-buttons button { flex: 1 1 43%; }
+  .gouji-score-header, .gouji-score-row { grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; }
+}

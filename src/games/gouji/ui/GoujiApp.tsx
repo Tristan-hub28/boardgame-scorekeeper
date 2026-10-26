@@ -129,6 +129,7 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
   };
   const [opponentDraft, setOpponentDraft] = useState(() => initial?.input.opponentResults ?? makeOpponentDraft(lineup));
   const [selected, setSelected] = useState<string>();
+  const [specialMode, setSpecialMode] = useState<"burn" | "counterburn" | "muff" | "adjustment">();
   const [preview, setPreview] = useState(false);
   const [error, setError] = useState("");
   const [editReason, setEditReason] = useState("");
@@ -145,17 +146,18 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     setInput(prev => ({ ...prev, events: existing < 0 ? [...prev.events, { type, playerId: selected }] :
       prev.events.filter((_, index) => index !== existing) }));
   };
-  const addSpecial = (type: "burn" | "muff") => {
+  const addSpecial = (type: "burn" | "muff", level = counterLevel) => {
     if (!selected) return;
     const transfer = type === "burn" ? scheme.burnMode === "transfer" : scheme.muffMode === "transfer";
-    const event: SpecialEvent = type === "burn" ? { type, playerId: selected, counterLevel,
+    const event: SpecialEvent = type === "burn" ? { type, playerId: selected, counterLevel: level,
       ...(transfer && targetId ? { targetId } : {}) } : { type, playerId: selected,
       ...(transfer && targetId ? { targetId } : {}) };
     setInput(prev => ({ ...prev, events: [...prev.events, event] }));
     setTargetId("");
+    setSpecialMode(undefined);
   };
   const clickPlayer = (id: string) => {
-    if (placed.includes(id)) { setSelected(id); return; }
+    if (placed.includes(id)) { setSelected(id); setSpecialMode(undefined); setTargetId(""); return; }
     const next = [...placed, id];
     setInput(prev => ({ ...prev, order: [...next, ...Array(6 - next.length).fill("")] as RoundInput["order"] }));
     setPreview(false);
@@ -164,6 +166,8 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     opponentResults: opponentDraft as RoundInput["opponentResults"] } : input;
   let result: ReturnType<typeof calculateRound> | undefined;
   if (placed.length === 6) try { result = calculateRound(scoringInput, scheme); } catch { /* Display on preview. */ }
+  const automaticResult = result ? calculateRound({ ...scoringInput,
+    events: scoringInput.events.filter(event => event.type !== "adjustment") }, scheme) : undefined;
   const extras = rounds.filter(round => round.groupId === group.id && round.kind === "extra" &&
     !round.revokedAt && !round.excludedAt);
   const regularAfter = rounds.filter(round => round.groupId === group.id && round.kind === "regular" && !round.revokedAt && round.id !== initial?.id)
@@ -176,7 +180,7 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
       return settled.status === "settled" && settled.outcome !== "draw"; }
     catch { return false; }
   })();
-  return <form className="gouji-form" onSubmit={event => {
+  return <form className="gouji-form gouji-round-form" onSubmit={event => {
     event.preventDefault(); setError("");
     try {
       calculateRound(scoringInput, scheme);
@@ -186,80 +190,165 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
       onSave(scoringInput, regularWouldSeparate ? extraPolicy : undefined, editReason);
     } catch (cause) { setError((cause as Error).message); }
   }}>
-    <p className="notice">{scheme.name} v{scheme.version} · 第{group.number}组 · 点击姓名按走科顺序落位；再次点击已落位玩家记录事件。</p>
-    {initial && <details><summary>修正本局实际参赛名单</summary><LineupPicker value={input.participants}
-      onChange={next => { setInput(prev => ({ ...prev, participants: next,
-        order: prev.order.map(id => next.some(p => p.playerId === id) ? id : "") as RoundInput["order"],
-        events: prev.events.filter(item => next.some(p => p.playerId === item.playerId)),
-      })); setOpponentDraft(makeOpponentDraft(next)); }} players={players} /></details>}
-    <div className="gouji-ranks">{rankNames.map((rank, i) => <div key={rank}><small>{rank}</small><strong>{input.order[i] ? playerName(input.order[i]) : "待落位"}</strong></div>)}</div>
-    <div className="gouji-player-buttons">{input.participants.map(p => <button type="button" key={p.playerId}
-      className={placed.includes(p.playerId) ? "selected" : ""} onClick={() => clickPlayer(p.playerId)}>
-      <Avatar name={playerName(p.playerId)} /><span className="gouji-player-name">{playerName(p.playerId)}</span>
-      <small>{labels[p.federation]}</small>
-    </button>)}</div>
-    <div className="gouji-toolbar"><button type="button" onClick={() => {
-      setInput(prev => ({ ...prev, order: [...placed.slice(0, -1), ...Array(7 - placed.length).fill("")] as RoundInput["order"] }));
-      setSelected(undefined); setPreview(false);
-    }} disabled={!placed.length}>撤销上一步</button><button type="button" onClick={() => {
-      setInput(prev => ({ ...prev, order: ["", "", "", "", "", ""] })); setSelected(undefined); setPreview(false);
-    }}>重新排列</button></div>
-    {scheme.openingMode === "opponents" && <section className="panel gouji-opponents"><h3>赛后确认的对头结果</h3>
-      <p className="hint">直接录入三组最终胜平负；无需填写开点过程。甲、乙两联邦各有三名玩家，每人只能出现一次。</p>
-      {opponentDraft.map((pair, index) => <div className="gouji-opponent-row" key={pair.aId || index}>
-        <strong>{playerName(pair.aId)}</strong><span>对头</span>
-        <select aria-label={`${playerName(pair.aId)}的对头`} value={pair.bId} onChange={event =>
-          setOpponentDraft(prev => prev.map((item, at) => at === index ? { ...item, bId: event.target.value } : item))}>
-          <option value="">选择乙联邦玩家</option>
-          {input.participants.filter(p => p.federation === "b").map(p =>
-            <option key={p.playerId} value={p.playerId}>{playerName(p.playerId)}</option>)}</select>
-        <select aria-label={`${playerName(pair.aId)}的对头结果`} value={pair.outcome} onChange={event =>
-          setOpponentDraft(prev => prev.map((item, at) => at === index ? {
-            ...item, outcome: event.target.value as "" | "a" | "b" | "draw",
-          } : item))}>
-          <option value="">选择最终结果</option><option value="a">甲方胜</option>
-          <option value="b">乙方胜</option><option value="draw">平局</option></select>
-      </div>)}</section>}
-    {selected && placed.includes(selected) && <section className="panel gouji-events">
-      <div className="section-title"><h3>{playerName(selected)} · 特殊积分</h3>
-        <button type="button" onClick={() => setSelected(undefined)}>完成</button></div>
-      <div className="gouji-toolbar">{scheme.openingMode === "personal" && <><button type="button" className={input.openings[selected] === "open" ? "selected" : ""}
-        onClick={() => setInput(prev => ({ ...prev, openings: { ...prev.openings,
-          [selected]: prev.openings[selected] === "open" ? undefined : "open" } }))}>◉ 开点</button>
-        <button type="button" className={input.openings[selected] === "unopened" ? "selected" : ""}
+    <p className="notice gouji-rule-note">{scheme.name} v{scheme.version} · 第{group.number}组 ·
+      {scheme.tieMode === "extra" ? "平局加赛" : "平局直接结束"}。按最终结果录入，系统自动结算积分。</p>
+    {!preview && <>
+      <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">1</span> 查看两队阵容</h2>
+        <span className="muted">6 位实际参赛者</span></div>
+        <div className="gouji-federation-grid">{(["a", "b"] as const).map(federation =>
+          <div className={`gouji-federation-card gouji-federation-${federation}`} key={federation}>
+            <div className="section-title"><h3>{labels[federation]}</h3><span>3 人</span></div>
+            <div className="gouji-member-list">{input.participants.filter(item => item.federation === federation).map((item, index) =>
+              <div key={item.playerId}><Avatar name={playerName(item.playerId)} index={federation === "a" ? index : index + 3} />
+                <strong>{playerName(item.playerId)}</strong><small>{index + 1} 号位</small></div>)}</div>
+          </div>)}</div>
+        {initial && <details className="gouji-secondary-details"><summary>修正本局实际参赛名单</summary>
+          <LineupPicker value={input.participants} onChange={next => { setInput(prev => ({ ...prev, participants: next,
+            order: prev.order.map(id => next.some(item => item.playerId === id) ? id : "") as RoundInput["order"],
+            events: prev.events.filter(item => next.some(player => player.playerId === item.playerId)),
+          })); setOpponentDraft(makeOpponentDraft(next)); }} players={players} /></details>}
+      </section>
+      <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">2</span> 按出完牌的顺序点击</h2>
+        <span className="muted">{placed.length}/6</span></div>
+        <p className="hint">点击姓名自动落入下一个名次；再次点击已落位玩家，可编辑特殊积分。</p>
+        <div className="rank-slots gouji-rank-slots">{rankNames.map((rank, index) =>
+          <div className={input.order[index] ? "filled" : ""} key={rank}><span>{rank}</span>
+            <strong>{input.order[index] ? playerName(input.order[index]) : "—"}</strong></div>)}</div>
+        <div className="order-players gouji-player-buttons">{input.participants.map((participant, index) => {
+          const placedHere = placed.includes(participant.playerId);
+          return <button type="button" key={participant.playerId} className={placedHere ? "placed" : ""}
+            onClick={() => clickPlayer(participant.playerId)}><Avatar name={playerName(participant.playerId)} index={index} />
+            <strong className="gouji-player-name">{playerName(participant.playerId)}</strong>
+            <small>{placedHere ? "编辑特殊积分" : labels[participant.federation]}</small></button>;
+        })}</div>
+        <div className="order-actions"><button type="button" onClick={() => {
+          setInput(prev => ({ ...prev, order: [...placed.slice(0, -1), ...Array(7 - placed.length).fill("")] as RoundInput["order"] }));
+          setSelected(undefined); setPreview(false);
+        }} disabled={!placed.length}>↶ 撤销上一步</button><button type="button" onClick={() => {
+          setInput(prev => ({ ...prev, order: ["", "", "", "", "", ""] })); setSelected(undefined); setPreview(false);
+        }} disabled={!placed.length}>重新排列</button></div>
+      </section>
+      <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">3</span>
+        {scheme.openingMode === "opponents" ? "确认对头与特殊积分" : "记录特殊积分"}</h2>
+        <span className="muted">按赛后结果录入</span></div>
+        <p className="hint">点击上方已落位玩家，选择该人的开点或特殊事件；未发生的项目无需操作。</p>
+        {scheme.openingMode === "opponents" && <div className="gouji-opponents"><h3>三组对头最终结果</h3>
+          <p className="hint">甲、乙联邦各出现一次，直接选择赛后胜平负。</p>
+          {opponentDraft.map((pair, index) => <div className="gouji-opponent-row" key={pair.aId || index}>
+            <strong>{playerName(pair.aId)}</strong><span>对头</span>
+            <select aria-label={`${playerName(pair.aId)}的对头`} value={pair.bId} onChange={event =>
+              setOpponentDraft(prev => prev.map((item, at) => at === index ? { ...item, bId: event.target.value } : item))}>
+              <option value="">选择乙联邦玩家</option>
+              {input.participants.filter(participant => participant.federation === "b").map(participant =>
+                <option key={participant.playerId} value={participant.playerId}>{playerName(participant.playerId)}</option>)}</select>
+            <select aria-label={`${playerName(pair.aId)}的对头结果`} value={pair.outcome} onChange={event =>
+              setOpponentDraft(prev => prev.map((item, at) => at === index ? {
+                ...item, outcome: event.target.value as "" | "a" | "b" | "draw",
+              } : item))}>
+              <option value="">选择最终结果</option><option value="a">甲方胜</option>
+              <option value="b">乙方胜</option><option value="draw">平局</option></select>
+          </div>)}</div>}
+        <div className="gouji-special-summary">{input.participants.map(participant => {
+          const events = input.events.filter(item => item.playerId === participant.playerId);
+          const opening = input.openings[participant.playerId];
+          const ready = placed.includes(participant.playerId);
+          return <button type="button" key={participant.playerId} disabled={!ready}
+            onClick={() => clickPlayer(participant.playerId)}><span className="gouji-special-name">{playerName(participant.playerId)}</span>
+            <small>{opening === "open" ? "开点" : opening === "unopened" ? "未开点" : ""}
+              {events.length ? `${opening ? " · " : ""}${events.length} 项事件` : !opening ? ready ? "添加事件" : "待落位" : ""}</small></button>;
+        })}</div>
+      </section>
+    </>}
+    {selected && placed.includes(selected) && !preview && <Modal title={`${playerName(selected)} · 特殊积分`} onClose={() => {
+      setSelected(undefined); setSpecialMode(undefined);
+    }}>
+      <div className="gouji-events"><p className="hint">点选状态可再次撤销；可重复事件会逐项列在下方。</p>
+        {scheme.openingMode === "personal" && <div className="gouji-special-buttons"><button type="button"
+          aria-pressed={input.openings[selected] === "open"} className={input.openings[selected] === "open" ? "selected" : ""}
           onClick={() => setInput(prev => ({ ...prev, openings: { ...prev.openings,
-            [selected]: prev.openings[selected] === "unopened" ? undefined : "unopened" } }))}>○ 未开点</button></>}
-        <button type="button" onClick={() => toggleEvent("unburn")}>◇ 解烧</button>
-        <button type="button" onClick={() => toggleEvent("muffled")}>▣ 被闷</button></div>
-      <div className="gouji-form-grid"><label>反烧级数（0 为普通烧牌）<input type="number" min="0" max="100" value={counterLevel}
-        onChange={event => setCounterLevel(Number(event.target.value))} /></label>
-        {(scheme.burnMode === "transfer" || scheme.muffMode === "transfer") && <label>扣分对象<select value={targetId}
-          onChange={event => setTargetId(event.target.value)}><option value="">选择另一联邦玩家</option>
-          {input.participants.filter(p => p.federation !== input.participants.find(q => q.playerId === selected)?.federation)
-            .map(p => <option key={p.playerId} value={p.playerId}>{playerName(p.playerId)}</option>)}</select></label>}
+            [selected]: prev.openings[selected] === "open" ? undefined : "open" } }))}>◉ 开点</button>
+          <button type="button" aria-pressed={input.openings[selected] === "unopened"}
+            className={input.openings[selected] === "unopened" ? "selected" : ""}
+            onClick={() => setInput(prev => ({ ...prev, openings: { ...prev.openings,
+              [selected]: prev.openings[selected] === "unopened" ? undefined : "unopened" } }))}>○ 未开点</button></div>}
+        <div className="gouji-special-buttons"><button type="button"
+          aria-pressed={input.events.some(item => item.type === "unburn" && item.playerId === selected)}
+          className={input.events.some(item => item.type === "unburn" && item.playerId === selected) ? "selected" : ""}
+          onClick={() => toggleEvent("unburn")}>◇ 解烧</button>
+          <button type="button" aria-pressed={input.events.some(item => item.type === "muffled" && item.playerId === selected)}
+            className={input.events.some(item => item.type === "muffled" && item.playerId === selected) ? "selected" : ""}
+            onClick={() => toggleEvent("muffled")}>▣ 被闷</button>
+          <button type="button" onClick={() => { setCounterLevel(0); setTargetId("");
+            if (scheme.burnMode === "transfer") setSpecialMode("burn"); else addSpecial("burn", 0);
+          }}>＋ 烧牌成功</button>
+          <button type="button" onClick={() => { setCounterLevel(1); setTargetId(""); setSpecialMode("counterburn"); }}>
+            ＋ 反烧成功</button>
+          <button type="button" onClick={() => { setTargetId("");
+            if (scheme.muffMode === "transfer") setSpecialMode("muff"); else addSpecial("muff");
+          }}>＋ 闷牌成功</button>
+          <button type="button" onClick={() => setSpecialMode("adjustment")}>＋ 其他调整</button></div>
+        {specialMode && <div className="gouji-special-details"><h3>{specialMode === "counterburn" ? "记录最终反烧" :
+          specialMode === "adjustment" ? "其他积分调整" : specialMode === "muff" ? "指定被闷对象" : "指定被烧对象"}</h3>
+          {specialMode === "counterburn" && <label>反烧级数<input type="number" min="1" max="100"
+            value={counterLevel} onChange={event => setCounterLevel(Number(event.target.value))} /></label>}
+          {((specialMode === "muff" && scheme.muffMode === "transfer") ||
+            ((specialMode === "burn" || specialMode === "counterburn") && scheme.burnMode === "transfer")) &&
+            <label>扣分对象<select value={targetId} onChange={event => setTargetId(event.target.value)}>
+              <option value="">选择另一联邦玩家</option>
+              {input.participants.filter(participant => participant.federation !==
+                input.participants.find(item => item.playerId === selected)?.federation).map(participant =>
+                <option key={participant.playerId} value={participant.playerId}>{playerName(participant.playerId)}</option>)}</select></label>}
+          {specialMode === "adjustment" && <div className="gouji-adjustment-fields"><label>调整分值
+            <input type="number" step="0.01" value={adjustment} onChange={event => setAdjustment(event.target.value)} /></label>
+            <label>调整原因<input value={adjustmentReason} onChange={event => setAdjustmentReason(event.target.value)} /></label></div>}
+          <div className="gouji-special-actions"><button type="button" onClick={() => setSpecialMode(undefined)}>取消</button>
+            <button type="button" className="primary" disabled={specialMode === "adjustment" ? !adjustmentReason.trim() :
+              specialMode === "counterburn" ? counterLevel < 1 || counterLevel > 100 ||
+                (scheme.burnMode === "transfer" && !targetId) :
+              specialMode === "burn" ? !targetId : specialMode === "muff" && !targetId}
+              onClick={() => {
+                if (specialMode === "adjustment") {
+                  setInput(prev => ({ ...prev, events: [...prev.events, { type: "adjustment", playerId: selected,
+                    points: Number(adjustment), reason: adjustmentReason.trim() }] }));
+                  setAdjustment("0"); setAdjustmentReason(""); setSpecialMode(undefined);
+                } else addSpecial(specialMode === "muff" ? "muff" : "burn", specialMode === "counterburn" ? counterLevel : 0);
+              }}>确认记录</button></div></div>}
+        {input.events.some(item => item.playerId === selected) && <div className="gouji-event-list"><h3>已记录事件</h3>
+          {input.events.filter(item => item.playerId === selected).map((item, index) => <div key={index} className="gouji-event-row"><span>
+            {item.type === "burn" ? item.counterLevel ? `第${item.counterLevel}级反烧成功` : "烧牌成功" :
+              item.type === "muff" ? "闷牌成功" : item.type === "muffled" ? "被闷" : item.type === "unburn" ? "解烧" :
+                item.type === "adjustment" ? `调整 ${item.points}：${item.reason}` : ""}
+            {"targetId" in item && item.targetId ? ` · 对象 ${playerName(item.targetId)}` : ""}</span>
+            <button type="button" onClick={() => { const eventIndex = input.events.indexOf(item);
+              setInput(prev => ({ ...prev, events: prev.events.filter((_, at) => at !== eventIndex) })); }}>移除</button>
+          </div>)}</div>}
+        <footer className="form-footer"><button type="button" className="primary" onClick={() => {
+          setSelected(undefined); setSpecialMode(undefined);
+        }}>完成</button></footer>
       </div>
-      <div className="gouji-toolbar"><button type="button" onClick={() => addSpecial("burn")}>＋ 烧牌／反烧成功</button>
-        <button type="button" onClick={() => addSpecial("muff")}>＋ 闷牌成功</button></div>
-      <div className="gouji-form-grid"><label>其他积分调整<input type="number" step="0.01" value={adjustment}
-        onChange={event => setAdjustment(event.target.value)} /></label><label>调整原因<input value={adjustmentReason}
-          onChange={event => setAdjustmentReason(event.target.value)} /></label></div>
-      <button type="button" onClick={() => { if (!adjustmentReason.trim()) { setError("请填写调整原因"); return; }
-        setInput(prev => ({ ...prev, events: [...prev.events, { type: "adjustment", playerId: selected,
-          points: Number(adjustment), reason: adjustmentReason.trim() }] })); setAdjustment("0"); setAdjustmentReason("");
-      }}>＋ 添加调整</button>
-      {input.events.filter(e => e.playerId === selected).map((item, i) => <p key={i} className="gouji-event-row"><span>
-        {item.type === "burn" ? `反烧级数 ${item.counterLevel}` : item.type === "muff" ? "闷牌成功" :
-          item.type === "muffled" ? "被闷" : item.type === "unburn" ? "解烧" :
-            item.type === "adjustment" ? `调整 ${item.points}：${item.reason}` : ""}
-        {"targetId" in item && item.targetId ? ` · 对象 ${playerName(item.targetId)}` : ""}</span>
-        <button type="button" onClick={() => { const index = input.events.indexOf(item);
-          setInput(prev => ({ ...prev, events: prev.events.filter((_, at) => at !== index) })); }}>移除</button>
-      </p>)}</section>}
-    {result && <section className="panel"><h3>本局结算预览</h3><p>{labels.a} {scoreText(result.federationScores.a)} · {labels.b} {scoreText(result.federationScores.b)}</p>
-      {input.order.map((id, i) => <details key={id}><summary>{rankNames[i]} {playerName(id)} <Score value={result!.playerScores[id]} /></summary>
-        {result!.details[id].map((part, index) => <p key={index}>{part.description}：{scoreText(part.points)}</p>)}</details>)}
-    </section>}
-    {initial && <label>历史修改原因<textarea required value={editReason} onChange={event => setEditReason(event.target.value)} /></label>}
+    </Modal>}
+    <section className="gouji-step-card gouji-score-card"><div className="section-title"><h2>
+      <span className="step-number">4</span> 本局结算预览</h2><span className="badge">自动计算</span></div>
+      {result ? <>
+        {preview && <p className="notice">请核对六人名次、特殊积分与两联邦总分，然后确认本局。</p>}
+        <div className="gouji-score-teams"><div className="gouji-score-team-a"><span>{labels.a}本局积分</span>
+          <strong><Score value={result.federationScores.a} /></strong></div>
+          <div className="gouji-score-team-b"><span>{labels.b}本局积分</span>
+            <strong><Score value={result.federationScores.b} /></strong></div></div>
+        <div className="gouji-score-header"><span>玩家 / 联邦</span><span>自动分</span><span>最终分</span></div>
+        <div className="gouji-score-list">{input.order.map((id, index) => <div className="gouji-score-entry" key={id}>
+          <div className="gouji-score-row"><span><strong>{playerName(id)}</strong><small>
+            {labels[input.participants.find(participant => participant.playerId === id)!.federation]} · {rankNames[index]}</small></span>
+            <Score value={automaticResult!.playerScores[id]} /><strong><Score value={result.playerScores[id]} /></strong></div>
+          <details className="gouji-score-detail"><summary>查看计分来源</summary>
+            <div>{result.details[id].map((part, partIndex) => <p key={partIndex}>
+              <span>{part.description}</span><Score value={part.points} /></p>)}</div></details>
+        </div>)}</div>
+        {input.events.some(item => item.type === "adjustment") && <p className="hint">其他积分调整已计入最终分。</p>}
+      </> : <p className="hint gouji-score-empty">完成六人名次与所需特殊结果后，这里会显示自动分和最终分。</p>}
+    </section>
+    {initial && <label className="gouji-edit-reason">历史修改原因<textarea required value={editReason}
+      onChange={event => setEditReason(event.target.value)} /></label>}
     {regularWouldSeparate && <fieldset className="gouji-extra-choice"><legend>原加赛现已不再必要</legend>
       <label><input type="radio" checked={extraPolicy === "keep"} onChange={() => setExtraPolicy("keep")} />保留历史记录，不计入积分与组级胜负</label>
       <label><input type="radio" checked={extraPolicy === "revoke"} onChange={() => setExtraPolicy("revoke")} />撤销原加赛，保留撤销记录</label></fieldset>}
@@ -553,39 +642,71 @@ export function GoujiApp({ api, act, onBack, onImported }: {
     content = <>
       <button className="text-button back" onClick={() => setView("room")}>← 返回房间</button>
       <div className="page-heading"><div><div className="eyebrow">{room.name}</div><h1>第{group.number}组</h1>
-        <p>常规局 {group.result.regularCompleted}/{group.regularCount} · 加赛计分 {group.result.extraCompleted}
-          {group.result.extraRecorded > group.result.extraCompleted ? ` · 历史保留 ${group.result.extraRecorded - group.result.extraCompleted}` : ""}
-          {" · "}{group.scheme.name} v{group.scheme.version}</p></div>
+        <p>本组采用 {group.scheme.name} v{group.scheme.version} · 常规 {group.regularCount} 局 ·
+          {group.scheme.tieMode === "extra" ? "平局加赛直至分出胜负" : "平局可直接结束"}</p></div>
         {canRecord && <button className="primary" onClick={() => { setEditingRound(undefined); setRoundKind(nextKind); setRoundSlot(nextSlot); setView("round"); }}>
           ＋ {nextKind === "extra" ? "记录加赛" : `记录第${nextSlot}局`}</button>}</div>
-      <section className="panel gouji-settlement"><h2>{group.result.status === "settled" ?
-        group.result.outcome === "draw" ? "本组平局" : `${labels[group.result.outcome!]}获胜` : "本组进行中"}</h2>
-        <p>{labels.a} <Score value={group.result.federationScores.a} />　{labels.b} <Score value={group.result.federationScores.b} /></p>
-        {group.result.players.length > 0 && <details><summary>实际参赛者的组级结果</summary>
-          {group.result.players.map(p => <p key={p.playerId}>{playerName(p.playerId)} · {labels[p.federation]} ·
-            {p.outcome === "win" ? "胜" : p.outcome === "draw" ? "平" : "负"}</p>)}</details>}</section>
-      <details className="panel"><summary>修订本组常规局数</summary><GroupSettings key={`${group.id}:${group.regularCount}`}
-        group={group} onSave={(regularCount, reason) => void run("gouji.group.config", {
-          groupId: group.id, regularCount, reason,
-        }, "组配置已修订并重新结算")} /></details>
-      {[...groupRounds].sort((a, b) => a.kind.localeCompare(b.kind) || a.slot - b.slot).map(r => <article key={r.id} className={`panel gouji-round-card ${r.revokedAt || r.excludedAt ? "revoked" : ""}`}>
-        <div className="section-title"><h3>{r.kind === "extra" ? `加赛${r.slot}` : `常规第${r.slot}局`}
-          {r.revokedAt ? " · 已撤销" : r.excludedAt ? " · 仅保留历史，不计分" : ""}</h3>
-          <time>{timeLabel(r.createdAt)}</time></div>
-        <p>{r.input.order.map((id, i) => `${rankNames[i]} ${r.playerNames[id]}`).join(" → ")}</p>
-        <p>{labels.a} {scoreText(r.result.federationScores.a)} · {labels.b} {scoreText(r.result.federationScores.b)}</p>
-        <details><summary>查看六人积分、事件与修订（{r.revisions.length}）</summary>
-          {r.input.participants.map(p => <p key={p.playerId}>{r.playerNames[p.playerId]} · {labels[p.federation]} ·
-            {scoreText(r.result.playerScores[p.playerId])} ·
-            {r.result.details[p.playerId].map(part => `${part.description} ${scoreText(part.points)}`).join("、")}</p>)}
-          {r.revisions.map((rev, i) => <p key={i}>修订{i + 1} · {timeLabel(rev.at)} · {rev.reason} · 修改前
-            {Object.entries(rev.previous.result.playerScores).map(([id, score]) => `${rev.previous.playerNames[id]} ${scoreText(score)}`).join("、")}</p>)}
-        </details>
-        {r.excludedAt && <p className="hint">{r.excludeReason}</p>}
-        {!r.revokedAt && !r.excludedAt && <div className="gouji-toolbar"><button onClick={() => { setEditingRound(r); setView("round"); }}>修改历史</button>
-          <button className="danger" onClick={() => { setConfirm({ kind: "round", id: r.id }); setConfirmReason(""); }}>撤销本局</button></div>}
-      </article>)}
-      <button className="danger" onClick={() => { setConfirm({ kind: "group", id: group.id }); setConfirmReason(""); }}>删除整组有效成绩</button>
+      <section className="gouji-group-overview panel"><div className="section-title"><div><div className="eyebrow">本组概览</div>
+        <h2>{group.result.status === "settled" ? group.result.outcome === "draw" ? "本组平局" :
+          `${labels[group.result.outcome!]}获胜` : "本组进行中"}</h2></div>
+        <span className={`status ${group.result.status === "settled" ? "ended" : "active"}`}>
+          {group.result.status === "settled" ? "已结算" : "等待录分"}</span></div>
+        <div className="gouji-group-score-grid"><div className="gouji-score-team-a"><span>{labels.a}</span>
+          <strong><Score value={group.result.federationScores.a} /></strong></div>
+          <div className="gouji-score-team-b"><span>{labels.b}</span>
+            <strong><Score value={group.result.federationScores.b} /></strong></div></div>
+        <div className="gouji-group-facts"><div><span>常规局</span><strong>
+          {group.result.regularCompleted} / {group.regularCount}</strong></div>
+          <div><span>加赛计分</span><strong>{group.result.extraCompleted}</strong></div>
+          <div><span>当前方案</span><strong>{group.scheme.name} v{group.scheme.version}</strong></div></div>
+        {group.result.extraRecorded > group.result.extraCompleted && <p className="hint">
+          另有 {group.result.extraRecorded - group.result.extraCompleted} 局加赛仅保留历史，不计入积分。</p>}
+        {group.result.players.length > 0 && <details className="gouji-secondary-details"><summary>查看实际参赛者的组级结果</summary>
+          <div className="gouji-group-player-results">{group.result.players.map(participant => <p key={participant.playerId}>
+            <strong>{playerName(participant.playerId)}</strong><span>{labels[participant.federation]}</span>
+            <span>{participant.outcome === "win" ? "胜" : participant.outcome === "draw" ? "平" : "负"}</span></p>)}</div>
+        </details>}</section>
+      <section className="gouji-group-history"><div className="section-title spacious"><div><h2>本组对局</h2>
+        <p className="hint">选择局可查看名次、积分、事件和历史修订。</p></div>
+        <span className="muted">{groupRounds.filter(round => !round.revokedAt && !round.excludedAt).length} 局计分</span></div>
+        {groupRounds.length ? [...groupRounds].sort((a, b) => a.kind.localeCompare(b.kind) || a.slot - b.slot).map(round =>
+          <article key={round.id} className={`panel gouji-round-card ${round.revokedAt || round.excludedAt ? "revoked" : ""}`}>
+            <div className="section-title"><div><h3>{round.kind === "extra" ? `加赛${round.slot}` : `常规第${round.slot}局`}</h3>
+              <small>{timeLabel(round.createdAt)}{round.revokedAt ? " · 已撤销" :
+                round.excludedAt ? " · 仅留历史，不计分" : ""}</small></div>
+              <span className="gouji-round-total">{labels.a} {scoreText(round.result.federationScores.a)} ·
+                {labels.b} {scoreText(round.result.federationScores.b)}</span></div>
+            <div className="gouji-history-ranks">{round.input.order.map((id, index) => <div key={id}>
+              <small>{rankNames[index]}</small><strong>{round.playerNames[id]}</strong></div>)}</div>
+            <details className="gouji-secondary-details"><summary>六人积分、事件与修订（{round.revisions.length}）</summary>
+              <div className="gouji-round-player-results">{round.input.participants.map(participant => <p key={participant.playerId}>
+                <span><strong>{round.playerNames[participant.playerId]}</strong><small>{labels[participant.federation]}</small></span>
+                <Score value={round.result.playerScores[participant.playerId]} />
+                <small>{round.result.details[participant.playerId].map(part =>
+                  `${part.description} ${scoreText(part.points)}`).join("、")}</small></p>)}</div>
+              {round.revisions.map((revision, index) => <p className="hint" key={index}>修订{index + 1} ·
+                {timeLabel(revision.at)} · {revision.reason} · 修改前
+                {Object.entries(revision.previous.result.playerScores).map(([id, score]) =>
+                  `${revision.previous.playerNames[id]} ${scoreText(score)}`).join("、")}</p>)}
+            </details>
+            {round.excludedAt && <p className="hint">{round.excludeReason}</p>}
+            {!round.revokedAt && !round.excludedAt && <div className="gouji-round-actions">
+              <button onClick={() => { setEditingRound(round); setView("round"); }}>修改历史</button>
+              <button className="text-button danger" onClick={() => { setConfirm({ kind: "round", id: round.id });
+                setConfirmReason(""); }}>撤销本局</button></div>}
+          </article>) : <div className="gouji-group-empty panel"><span className="empty-mark">♧</span><h3>还没有记录本组对局</h3>
+          <p className="hint">从右上角开始记录第一局，完成后这里按局展示历史。</p></div>}
+      </section>
+      <details className="panel gouji-group-management"><summary>组设置与管理</summary>
+        <details className="gouji-secondary-details"><summary>修订本组常规局数</summary>
+          <GroupSettings key={`${group.id}:${group.regularCount}`} group={group}
+            onSave={(regularCount, reason) => void run("gouji.group.config", {
+              groupId: group.id, regularCount, reason,
+            }, "组配置已修订并重新结算")} /></details>
+        <div className="gouji-group-danger"><p className="hint">删除会撤回整组有效成绩，历史记录仍保留。</p>
+          <button className="text-button danger" onClick={() => { setConfirm({ kind: "group", id: group.id });
+            setConfirmReason(""); }}>删除整组有效成绩</button></div>
+      </details>
     </>;
   }
   if (view === "round" && group && room) {
@@ -593,7 +714,9 @@ export function GoujiApp({ api, act, onBack, onImported }: {
     const scheme = group.scheme;
     const starter = editingRound?.input.participants ?? lineupVersion?.participants ?? blankLineup();
     content = <><button className="text-button back" onClick={() => setView("settlement")}>← 返回分组</button>
-      <h1>{editingRound ? `修改第${group.number}组历史局` : roundKind === "extra" ? "记录加赛" : `记录常规第${roundSlot}局`}</h1>
+      <div className="page-heading gouji-round-heading"><div><div className="eyebrow">{room.name} · 第{group.number}组</div>
+        <h1>{editingRound ? `修改第${group.number}组历史局` : roundKind === "extra" ? "记录加赛" : `记录常规第${roundSlot}局`}</h1>
+        <p>确认参赛阵容，按名次点击姓名，记录赛后特殊积分并核对结果。</p></div></div>
       <RoundForm key={editingRound?.id ?? `${group.id}:${roundKind}:${roundSlot}`} players={data.players} scheme={scheme}
         lineup={starter} initial={editingRound} group={group} rounds={groupRounds} onCancel={() => setView("settlement")}
         onSave={(input, extraPolicy, editReason) => void run("gouji.round.save", {
