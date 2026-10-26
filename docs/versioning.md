@@ -1,6 +1,6 @@
 # 版本记录与发布规则
 
-2026-10-25 更新。项目采用 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)；正式版本使用 `vMAJOR.MINOR.PATCH`。Git Tag 带 `v`，`package.json` 的 `version` 字段不带 `v`。开发预发布可使用 `1.1.0-beta.1` 等合法 SemVer 版本。
+2026-10-26 更新。项目采用 [Semantic Versioning 2.0.0](https://semver.org/lang/zh-CN/)；正式版本使用 `vMAJOR.MINOR.PATCH`。Git Tag 带 `v`，`package.json` 的 `version` 字段不带 `v`。开发预发布可使用 `1.1.0-beta.1` 等合法 SemVer 版本。
 
 ## 已确认的历史
 
@@ -26,6 +26,10 @@
 ## v1.3.1 上线
 
 本次包含删房确认修复 `5abba4e`、三阶段模块化重构 `f96151b → aa85640 → 4f7ea03`、游戏分类方案 `bad31af` 和 UI 实现 `5acf700`。不包含新的数据库 migration；原有保皇规则、积分、API 契约和历史记录保持不变。用户已授权一次性推送至 `main` 触发 Netlify 部署；此前要求暂不创建正式版本标签，本次继续不创建标签。实际部署状态以 Netlify 和公网核验结果为准。
+
+## v1.6.0 合并发布
+
+保皇与够级计分、够级二级页面，以及综合总榜和两个游戏的独立榜单随同一提交发布；`v1.5.0` 仅作为开发里程碑，未单独部署。生产 `20261025000100_gouji_foundation.sql` 迁移于 2026-10-26 在完整数据库备份、原生 PostgreSQL 恢复及迁移演练后执行。排行榜不新增持久化表，跨游戏积分保持隔离。本次推送 `main` 触发 Netlify 部署，不创建版本标签。
 
 ## 之后的版本规则
 
