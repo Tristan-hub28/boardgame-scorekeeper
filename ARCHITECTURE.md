@@ -21,6 +21,7 @@
 | 保皇纯核心 | `src/games/baohuang/core/index.ts` | 类型、普通/独保规则、计分、个人统计和排行；仅依赖核心内部。v1.6.0 仅修正排行榜的独保侍卫次数与平局胜率口径。 |
 | 保皇 Web UI | `src/games/baohuang/ui/` | 房间页、录分、方案、五人选择、历史和排行。RoomPage 接受应用传入的管理插槽；五人限制不下沉到通用房间。 |
 | 够级核心与 Web UI | `src/games/gouji/{core,ui,model,backup,history}.ts(x)` | 独立六人计分、组结算、玩家历史、够级备份及录分/分组页面；不导入保皇计分或排行。核心仅依赖自身纯类型。 |
+| 掼蛋核心与 Web UI | `src/games/guandan/{core,model,statistics,ui}` | 独立四人两队结果计分；历史规则快照和顺序重算。规则核对见 `docs/guandan-rules.md`。 |
 | 多游戏排行榜 | `src/modules/rankings/statistics.ts`、`RankingsPage.tsx`、`rankings.css` | 从保皇有效局与够级有效局/已结算组重算分游戏积分、综合胜率、真实身份次数和固定三人团队胜率；页面通过现有受认证的 `/api/data` 与 `/api/gouji/data` 读取，不新增持久化排行。 |
 | 房间管理 | `src/modules/rooms/RoomManagement.tsx` | 名称编辑、删除确认/查询/重试；依赖 RoomManagementApi、房间 DTO、shared，不引用保皇模型或数据导入模块。归档/状态命令仍由 App 编排。 |
 | 房间展示 / 恢复 | `src/modules/rooms/RoomCard.tsx`、`presentation.ts`、`pending-delete.ts` | RoomSummary 为名称、类型、状态、时间的展示投影；参与者是任意长度列表。删除待确认信息保留原 sessionStorage 键和校验。 |
@@ -40,7 +41,7 @@
 | PostgreSQL 业务持久化 | `server/postgres/{scorekeeper,commands,auth,backup,import,rooms}.ts` | 各业务 SQL、快照映射、版本/幂等记录、导入审计及删房函数调用。每个函数使用调用方传入的 DbClient，服务层确定同一原子事务范围。 |
 | 服务端兼容入口 | `server/{database,backup,import-database}.ts` | 保留旧导出给现有测试和工具；新服务直接引用 postgres 模块，不在入口重复实现。 |
 | 部署适配 | `netlify/functions/api.mts`、`scripts/dev-api.ts` | Netlify 只传可信 context.ip 与原路径配置；本地 Node 入口只负责 IncomingMessage/Web Request 转换、体积限制及响应写回。二者复用 router；本地入口尚非生产部署方案。 |
-| SQL 版本 | `supabase/migrations/` | 保皇原 migration 不改写；够级新增 `20261025000100_gouji_foundation.sql`，在隔离库验证后才可考虑生产迁移。 |
+| SQL 版本 | `supabase/migrations/` | 保皇原 migration 不改写；够级、掼蛋和斗地主各有独立增量迁移。斗地主迁移为 `20261028000100_doudizhu_foundation.sql`。 |
 
 ## 依赖方向
 
@@ -58,6 +59,8 @@ Netlify / 本地 Node 适配 → server/router → HTTP handler → 服务端业
 服务端业务 → contracts + 纯校验/计划 + 保皇核心 + server/postgres
 server/postgres → pg + PostgreSQL SQL / 现有 migration
 gouji service → gouji core + 新增够级表（共用事务与 revision）
+guandan service → guandan core + 新增掼蛋表（共用事务与 revision）
+doudizhu service → doudizhu core + 新增斗地主表（共用事务与 revision）
 server/config → 服务器环境变量（仅按需读取）
 contracts → 仅类型（现有 Database → 保皇类型和玩家类型）
 baohuang core → 仅核心内部纯 TypeScript

@@ -6,12 +6,14 @@ import type { DbClient } from "./postgres/pool";
 import { loadDatabase, saveChanges } from "./postgres/scorekeeper";
 import { lockRevision, findWriteRequest, saveWriteRequest } from "./postgres/commands";
 import { applyGoujiCommand } from "./gouji-service";
+import { applyGuandanCommand } from "./guandan-service";
+import { applyDoudizhuCommand } from "./doudizhu-service";
 
-export interface WriteCommandRequest { requestId: string; expectedRevision: number; command: Command; }
+export interface WriteCommandRequest { requestId: string; expectedRevision: number; command: Command; actorId?: string; }
 
 // The HTTP handler owns BEGIN/COMMIT and rechecks the session under the same lock.
 export async function executeCommand(client: DbClient, input: WriteCommandRequest): Promise<CommandResult> {
-  const { requestId, expectedRevision, command } = input;
+  const { requestId, expectedRevision, command, actorId } = input;
   const requestHash = createHash("sha256").update(JSON.stringify({ expectedRevision, ...command })).digest("hex");
   const state = await lockRevision(client);
   const currentRevision = Number(state.rows[0].revision);
@@ -26,6 +28,10 @@ export async function executeCommand(client: DbClient, input: WriteCommandReques
   let output: { entityId?: string };
   if (command.action.startsWith("gouji.")) {
     output = await applyGoujiCommand(client, command);
+  } else if (command.action.startsWith("guandan.")) {
+    output = await applyGuandanCommand(client, command);
+  } else if (command.action.startsWith("doudizhu.")) {
+    output = await applyDoudizhuCommand(client, command, actorId);
   } else {
     const before = await loadDatabase(client);
     const after = structuredClone(before);
@@ -42,6 +48,20 @@ export async function executeCommand(client: DbClient, input: WriteCommandReques
         `select exists(select 1 from public.gouji_lineup_players where player_id=$1)
           or exists(select 1 from public.gouji_round_players where player_id=$1) as used`, [playerId]);
       if (goujiUsed.rows[0].used && !after.players.some(p => p.id === playerId)) {
+        const previous = before.players.find(p => p.id === playerId);
+        if (previous) after.players.push({ ...previous, active: false });
+      }
+      const guandanUsed = await client.query(
+        "select exists(select 1 from public.guandan_room_configs c join public.rooms r on r.id=c.room_id where c.lineup ? $1 and r.status<>'ended') as active, exists(select 1 from public.guandan_room_configs where lineup ? $1) as used", [playerId]);
+      if (guandanUsed.rows[0].active) throw new ApiError(400, "请先结束包含此玩家的掼蛋房间");
+      if (guandanUsed.rows[0].used && !after.players.some(p => p.id === playerId)) {
+        const previous = before.players.find(p => p.id === playerId);
+        if (previous) after.players.push({ ...previous, active: false });
+      }
+      const doudizhuUsed = await client.query(
+        "select exists(select 1 from public.doudizhu_room_configs c join public.rooms r on r.id=c.room_id where c.players ? $1 and r.status<>'ended') as active, exists(select 1 from public.doudizhu_memberships where players ? $1) or exists(select 1 from public.doudizhu_rounds where input->'players' ? $1) as used", [playerId]);
+      if (doudizhuUsed.rows[0].active) throw new ApiError(400, "请先在未结束的斗地主房间中换下此玩家");
+      if (doudizhuUsed.rows[0].used && !after.players.some(p => p.id === playerId)) {
         const previous = before.players.find(p => p.id === playerId);
         if (previous) after.players.push({ ...previous, active: false });
       }

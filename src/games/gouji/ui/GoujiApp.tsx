@@ -4,6 +4,7 @@ import type { GoujiData, GoujiGroup, GoujiRoom, GoujiRound } from "../model";
 import type { Player } from "../../../shared/model/player";
 import type { Participant, RoundInput, Scheme, SpecialEvent } from "../core/types";
 import { calculateRound, settleGroup, validateScheme } from "../core/rules";
+import { calculateDraftParts } from "../core/draft";
 import { Avatar, Empty, Metric, Modal, Score, timeLabel } from "../../../shared/ui";
 import { DEFAULT_GOUJI_SCHEME_ID } from "../core/constants";
 import { makeGoujiBackup, parseGoujiBackup, type GoujiBackup } from "../backup";
@@ -156,8 +157,11 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     setTargetId("");
     setSpecialMode(undefined);
   };
-  const clickPlayer = (id: string) => {
-    if (placed.includes(id)) { setSelected(id); setSpecialMode(undefined); setTargetId(""); return; }
+  const openEvents = (id: string) => {
+    setSelected(id); setSpecialMode(undefined); setTargetId("");
+  };
+  const placeRank = (id: string) => {
+    if (placed.includes(id)) return;
     const next = [...placed, id];
     setInput(prev => ({ ...prev, order: [...next, ...Array(6 - next.length).fill("")] as RoundInput["order"] }));
     setPreview(false);
@@ -166,6 +170,8 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     opponentResults: opponentDraft as RoundInput["opponentResults"] } : input;
   let result: ReturnType<typeof calculateRound> | undefined;
   if (placed.length === 6) try { result = calculateRound(scoringInput, scheme); } catch { /* Display on preview. */ }
+  let draftParts: ReturnType<typeof calculateDraftParts> | undefined;
+  try { draftParts = calculateDraftParts(scoringInput, scheme); } catch { /* Final validation reports invalid input. */ }
   const automaticResult = result ? calculateRound({ ...scoringInput,
     events: scoringInput.events.filter(event => event.type !== "adjustment") }, scheme) : undefined;
   const extras = rounds.filter(round => round.groupId === group.id && round.kind === "extra" &&
@@ -208,18 +214,25 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
             events: prev.events.filter(item => next.some(player => player.playerId === item.playerId)),
           })); setOpponentDraft(makeOpponentDraft(next)); }} players={players} /></details>}
       </section>
-      <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">2</span> 按出完牌的顺序点击</h2>
+      <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">2</span> 录入最终名次</h2>
         <span className="muted">{placed.length}/6</span></div>
-        <p className="hint">点击姓名自动落入下一个名次；再次点击已落位玩家，可编辑特殊积分。</p>
+        <p className="hint">点击玩家卡片的“选名次”按出完牌顺序落位；点击姓名可随时记录事件。</p>
         <div className="rank-slots gouji-rank-slots">{rankNames.map((rank, index) =>
           <div className={input.order[index] ? "filled" : ""} key={rank}><span>{rank}</span>
             <strong>{input.order[index] ? playerName(input.order[index]) : "—"}</strong></div>)}</div>
         <div className="order-players gouji-player-buttons">{input.participants.map((participant, index) => {
           const placedHere = placed.includes(participant.playerId);
-          return <button type="button" key={participant.playerId} className={placedHere ? "placed" : ""}
-            onClick={() => clickPlayer(participant.playerId)}><Avatar name={playerName(participant.playerId)} index={index} />
-            <strong className="gouji-player-name">{playerName(participant.playerId)}</strong>
-            <small>{placedHere ? "编辑特殊积分" : labels[participant.federation]}</small></button>;
+          const opening = input.openings[participant.playerId];
+          const eventCount = input.events.filter(item => item.playerId === participant.playerId).length;
+          return <div key={participant.playerId} className={`gouji-player-card ${placedHere ? "placed" : ""}`}>
+            <button type="button" className="gouji-rank-choice" disabled={placedHere}
+              aria-label={`${playerName(participant.playerId)}${placedHere ? `已是第${input.order.indexOf(participant.playerId) + 1}名` : "选名次"}`}
+              onClick={() => placeRank(participant.playerId)}><Avatar name={playerName(participant.playerId)} index={index} />
+              <small>{placedHere ? `第${input.order.indexOf(participant.playerId) + 1}名` : "选名次"}</small></button>
+            <button type="button" className="gouji-event-choice" onClick={() => openEvents(participant.playerId)}>
+              <strong className="gouji-player-name">{playerName(participant.playerId)}</strong>
+              <small>{opening === "open" ? "开点" : opening === "unopened" ? "未开点" : labels[participant.federation]}
+                {eventCount ? ` · ${eventCount} 项事件` : ""}</small></button></div>;
         })}</div>
         <div className="order-actions"><button type="button" onClick={() => {
           setInput(prev => ({ ...prev, order: [...placed.slice(0, -1), ...Array(7 - placed.length).fill("")] as RoundInput["order"] }));
@@ -231,7 +244,7 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
       <section className="gouji-step-card"><div className="section-title"><h2><span className="step-number">3</span>
         {scheme.openingMode === "opponents" ? "确认对头与特殊积分" : "记录特殊积分"}</h2>
         <span className="muted">按赛后结果录入</span></div>
-        <p className="hint">点击上方已落位玩家，选择该人的开点或特殊事件；未发生的项目无需操作。</p>
+        <p className="hint">点击上方玩家卡片中的姓名，随时记录开点或特殊事件；名次可以稍后确定。</p>
         {scheme.openingMode === "opponents" && <div className="gouji-opponents"><h3>三组对头最终结果</h3>
           <p className="hint">甲、乙联邦各出现一次，直接选择赛后胜平负。</p>
           {opponentDraft.map((pair, index) => <div className="gouji-opponent-row" key={pair.aId || index}>
@@ -251,15 +264,14 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
         <div className="gouji-special-summary">{input.participants.map(participant => {
           const events = input.events.filter(item => item.playerId === participant.playerId);
           const opening = input.openings[participant.playerId];
-          const ready = placed.includes(participant.playerId);
-          return <button type="button" key={participant.playerId} disabled={!ready}
-            onClick={() => clickPlayer(participant.playerId)}><span className="gouji-special-name">{playerName(participant.playerId)}</span>
+          return <button type="button" key={participant.playerId}
+            onClick={() => openEvents(participant.playerId)}><span className="gouji-special-name">{playerName(participant.playerId)}</span>
             <small>{opening === "open" ? "开点" : opening === "unopened" ? "未开点" : ""}
-              {events.length ? `${opening ? " · " : ""}${events.length} 项事件` : !opening ? ready ? "添加事件" : "待落位" : ""}</small></button>;
+              {events.length ? `${opening ? " · " : ""}${events.length} 项事件` : !opening ? "添加事件" : ""}</small></button>;
         })}</div>
       </section>
     </>}
-    {selected && placed.includes(selected) && !preview && <Modal title={`${playerName(selected)} · 特殊积分`} onClose={() => {
+    {selected && !preview && <Modal title={`${playerName(selected)} · 特殊积分`} onClose={() => {
       setSelected(undefined); setSpecialMode(undefined);
     }}>
       <div className="gouji-events"><p className="hint">点选状态可再次撤销；可重复事件会逐项列在下方。</p>
@@ -329,6 +341,14 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
     </Modal>}
     <section className="gouji-step-card gouji-score-card"><div className="section-title"><h2>
       <span className="step-number">4</span> 本局结算预览</h2><span className="badge">自动计算</span></div>
+      {draftParts && !result && <div className="gouji-draft-preview"><p className="hint">事件与名次分别预览；正式结算仍需六名次及其他必填结果。</p>
+        <div className="gouji-draft-heading"><span>玩家</span><span>名次分</span><span>事件分</span></div>
+        {input.participants.map(participant => <div className="gouji-draft-row" key={participant.playerId}>
+          <strong>{playerName(participant.playerId)}</strong>
+          <span>{draftParts.rank ? <Score value={draftParts.rank.playerScores[participant.playerId]} /> : "待排名"}</span>
+          <Score value={draftParts.events.playerScores[participant.playerId]} /></div>)}
+        {scheme.negativeMode === "positive" && <p className="hint">正分模式的个人截零在最终合并后计算。</p>}
+      </div>}
       {result ? <>
         {preview && <p className="notice">请核对六人名次、特殊积分与两联邦总分，然后确认本局。</p>}
         <div className="gouji-score-teams"><div className="gouji-score-team-a"><span>{labels.a}本局积分</span>
@@ -345,7 +365,7 @@ function RoundForm({ players, scheme, lineup, initial, group, rounds, onSave, on
               <span>{part.description}</span><Score value={part.points} /></p>)}</div></details>
         </div>)}</div>
         {input.events.some(item => item.type === "adjustment") && <p className="hint">其他积分调整已计入最终分。</p>}
-      </> : <p className="hint gouji-score-empty">完成六人名次与所需特殊结果后，这里会显示自动分和最终分。</p>}
+      </> : <p className="hint gouji-score-empty">完成六人名次与所需特殊结果后，这里会显示最终分。</p>}
     </section>
     {initial && <label className="gouji-edit-reason">历史修改原因<textarea required value={editReason}
       onChange={event => setEditReason(event.target.value)} /></label>}

@@ -101,9 +101,28 @@ try {
   }
   await page.setViewportSize({ width: 1280, height: 900 });
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
-  const buttons = page.locator(".gouji-player-buttons button");
-  for (let i = 0; i < 6; i++) await buttons.nth(i).click();
+  const rankButtons = page.locator(".gouji-rank-choice");
+  const eventButtons = page.locator(".gouji-event-choice");
+  await eventButtons.first().click();
+  await page.getByRole("button", { name: "◉ 开点" }).click();
+  await page.getByRole("button", { name: "＋ 烧牌成功" }).click();
+  await page.getByRole("dialog", { name: /特殊积分/ }).getByRole("button", { name: "完成" }).click();
+  assert.match(await page.locator(".gouji-player-card").first().innerText(), /开点.*1 项事件/s);
+  assert.match(await page.locator(".gouji-draft-preview").innerText(), /玩家1.*待排名.*\+4/s);
+  await eventButtons.first().click();
+  await page.getByRole("button", { name: "◉ 开点" }).click();
+  assert.match(await page.locator(".gouji-draft-preview").innerText(), /玩家1.*待排名.*\+2/s);
+  await page.getByRole("button", { name: "◉ 开点" }).click();
+  await page.getByRole("dialog", { name: /特殊积分/ }).getByRole("button", { name: "完成" }).click();
+  await page.setViewportSize({ width: 320, height: 700 });
+  await noOverflow("narrow mobile event draft before ranks");
+  await page.setViewportSize({ width: 1280, height: 900 });
+  for (let i = 0; i < 6; i++) await rankButtons.nth(i).click();
   assert.match(await page.locator(".gouji-rank-slots").innerText(), /头科.*玩家1.*大落.*玩家6/s);
+  assert.match(await page.locator(".gouji-player-card").first().innerText(), /开点.*1 项事件/s);
+  await page.getByRole("button", { name: "↶ 撤销上一步" }).click();
+  assert.match(await page.locator(".gouji-player-card").first().innerText(), /开点.*1 项事件/s);
+  await rankButtons.nth(5).click();
   await noOverflow("PC round");
   await capture("03-round-pc.png", true);
   await page.setViewportSize({ width: 390, height: 844 });
@@ -122,9 +141,8 @@ try {
   }
   await page.locator(".gouji-rule-note").evaluate((element, value) => { element.textContent = value; }, originalRule);
   await page.setViewportSize({ width: 1280, height: 900 });
-  await buttons.first().click();
-  await page.getByRole("button", { name: "◉ 开点" }).click();
-  await page.getByRole("button", { name: "＋ 烧牌成功" }).click();
+  await eventButtons.first().click();
+  assert.equal(await page.getByRole("button", { name: "◉ 开点" }).getAttribute("aria-pressed"), "true");
   await capture("05-special-pc.png");
   await page.setViewportSize({ width: 390, height: 844 });
   await noOverflow("mobile special");
@@ -162,7 +180,11 @@ try {
   await page.locator(".gouji-app .room-card").filter({ hasText: "对头结果房间" }).click();
   await page.getByRole("button", { name: /第1组/ }).click();
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
-  for (let i = 0; i < 6; i++) await page.locator(".gouji-player-buttons button").nth(i).click();
+  for (let i = 0; i < 6; i++) await page.locator(".gouji-rank-choice").nth(i).click();
+  await page.locator(".gouji-event-choice").nth(1).click();
+  await page.getByRole("button", { name: "＋ 烧牌成功" }).click();
+  await page.getByRole("dialog", { name: /特殊积分/ }).getByRole("button", { name: "完成" }).click();
+  assert.match(await page.locator(".gouji-rank-slots").innerText(), /头科.*玩家1.*大落.*玩家6/s);
   const opponentRows = page.locator(".gouji-opponent-row");
   await opponentRows.nth(0).locator("select").nth(1).selectOption("a");
   await opponentRows.nth(1).locator("select").first().selectOption(ids[5]);
@@ -172,12 +194,13 @@ try {
   await page.getByRole("button", { name: "核对本局" }).click();
   await page.getByRole("button", { name: "确认本局" }).click();
   assert.equal(writes.length, 2);
+  assert.equal(writes[1].payload.input.events.length, 1);
   assert.deepEqual(writes[1].payload.input.opponentResults.map(row => row.outcome), ["a", "b", "draw"]);
   assert.deepEqual(writes[1].payload.input.openings, {});
   await page.setViewportSize({ width: 390, height: 844 });
   assert.equal(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), true);
   assert.deepEqual(errors, []);
-  console.log("PASS: Gouji click-to-rank, final opponent outcomes, special events, preview, save, group settlement and mobile width.");
+  console.log("PASS: Gouji events before ranks, final opponent outcomes, special events, preview, save, group settlement and mobile width.");
 } finally {
   if (browser) await browser.close();
   await vite.close();

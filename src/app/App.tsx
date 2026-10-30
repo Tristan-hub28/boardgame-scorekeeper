@@ -25,6 +25,8 @@ import { GameCatalogPage } from "../modules/game-catalog/GameCatalogPage";
 import { GamePreviewPage } from "../modules/game-catalog/GamePreviewPage";
 import { previewGames, type CategoryId } from "../modules/game-catalog/registry";
 import { GoujiApp } from "../games/gouji/ui/GoujiApp";
+import { GuandanApp } from "../games/guandan/ui/GuandanApp";
+import { DoudizhuApp } from "../games/doudizhu/ui/DoudizhuApp";
 
 export default function App() {
   const [api] = useState(() => new CloudStore());
@@ -257,7 +259,7 @@ export default function App() {
               disabled={importLocked}
               className={
                 page.kind === item.kind ||
-                (item.kind === "catalog" && ["baohuang", "gouji", "room", "preview", "archived"].includes(page.kind)) ||
+                (item.kind === "catalog" && ["baohuang", "gouji", "guandan", "doudizhu", "room", "preview", "archived"].includes(page.kind)) ||
                 (item.kind === "players" && page.kind === "profile")
                   ? "active"
                   : ""
@@ -271,7 +273,7 @@ export default function App() {
         </nav>
         <div className="sidebar-bottom">
           <span className="local-dot" /> 云端版{" "}
-          <span className="version">v1.6.0</span>
+          <span className="version">v1.7.0</span>
           <p>
             好朋友，同一桌。
             <br />
@@ -296,6 +298,10 @@ export default function App() {
                   ? "房间 / 保皇"
                   : page.kind === "gouji"
                     ? "房间 / 够级"
+                  : page.kind === "guandan"
+                    ? "房间 / 掼蛋"
+                  : page.kind === "doudizhu"
+                    ? "房间 / 斗地主"
                   : page.kind === "preview"
                     ? `房间 / ${previewGame?.label ?? "即将推出"}`
                     : page.kind === "profile"
@@ -328,9 +334,15 @@ export default function App() {
             ? go({ kind: "baohuang" })
             : game.id === "gouji"
               ? go({ kind: "gouji" })
+            : game.id === "guandan"
+              ? go({ kind: "guandan" })
+            : game.id === "doudizhu"
+              ? go({ kind: "doudizhu" })
               : go({ kind: "preview", gameId: game.id })} />}
         {page.kind === "gouji" && <GoujiApp api={api} act={act} onBack={() => go({ kind: "catalog" })}
           onImported={refresh} />}
+        {page.kind === "guandan" && <GuandanApp api={api} act={act} onBack={() => go({ kind: "catalog" })} />}
+        {page.kind === "doudizhu" && <DoudizhuApp api={api} act={act} onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "preview" && previewGame && <GamePreviewPage game={previewGame}
           onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "baohuang" && (
@@ -661,7 +673,7 @@ export default function App() {
           })()}
         <footer className="page-footer">
           <span>同桌 · 让每一局都有记录</span>
-          <span>CLOUD / v1.6.0</span>
+          <span>CLOUD / v1.7.0</span>
         </footer>
       </main>
       {modal}

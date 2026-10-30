@@ -35,6 +35,7 @@ try {
     }
     if (path === "/api/auth/session") return json({ authenticated: true, csrfToken: "catalog-csrf", expiresAt: "2035-01-01T00:00:00.000Z" });
     if (path === "/api/data") return json(emptyDatabase());
+    if (path === "/api/doudizhu/data") return json({ revision: 0, players: [], rooms: [] });
     if (path === "/api/gouji/data") return json({ revision: 0, players: [], rooms: [], groups: [], rounds: [],
       schemes: [defaultScheme("00000000-0000-4000-8000-000000000150", "2026-10-25T00:00:00.000Z")] });
     return json({ error: "NOT_FOUND" }, 404);
@@ -78,9 +79,13 @@ try {
   assert.equal(await page.getByRole("button", { name: "＋ 创建新房间" }).count(), 1);
   await page.screenshot({ path: "test-results/catalog-baohuang.png", fullPage: true });
   await page.getByRole("button", { name: /返回游戏分类/ }).click();
+  await card("斗地主").click();
+  await page.getByRole("heading", { name: "斗地主", exact: true }).waitFor();
+  assert.equal(await page.getByRole("button", { name: "＋ 创建房间" }).count(), 1);
+  await page.getByRole("button", { name: /返回游戏分类/ }).click();
   assert.equal(await isExpanded("billiards"), true);
   for (const [category, label] of [
-    ["cards", "斗地主"], ["mahjong", "地方麻将"],
+    ["mahjong", "地方麻将"],
     ["billiards", "斯诺克"], ["board", "更多桌游"],
   ]) {
     if (!await isExpanded(category)) await toggle(category).click();

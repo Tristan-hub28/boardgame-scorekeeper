@@ -83,7 +83,7 @@ try {
   await page.getByRole("button", { name: /第1组/ }).last().click();
   await page.getByRole("button", { name: "＋ 记录第1局" }).waitFor();
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
-  for (let index = 0; index < 6; index++) await page.locator(".gouji-player-buttons button").nth(index).click();
+  for (let index = 0; index < 6; index++) await page.locator(".gouji-rank-choice").nth(index).click();
   await page.evaluate(() => {
     const nickname = "超长昵称".repeat(22);
     const player = document.querySelector(".gouji-player-name");

@@ -1,4 +1,5 @@
 import type { Session as SessionResponse, LogoutResponse, ErrorBody } from "../src/contracts/api";
+import { createHash } from "node:crypto";
 import { assertCsrf, assertOrigin, clearSessionCookie, login, requireSession, revokeSession, sessionCookie } from "./auth";
 import { ApiError } from "./errors";
 import { executeCommand } from "./write-service";
@@ -47,7 +48,7 @@ export function handleError(error: unknown): Response {
       return json({ error: "INVALID_DATA", message: "数据未通过数据库约束验证" }, 400);
   }
   // Domain validation errors are user-facing; configuration and SQL errors are not.
-  if (error instanceof Error && (/^(请|必须|只有|已|无效|昵称|本局|玩家|房间|对局|历史|手动|积分|皇帝|出牌|更换)/.test(error.message)))
+  if (error instanceof Error && (/^(请|必须|只有|已|无效|昵称|本局|玩家|房间|对局|历史|手动|积分|皇帝|出牌|更换|掼蛋|斗地主|三名|四个|两个|等级|基础|春天|高级)/.test(error.message)))
     return json({ error: "INVALID_DATA", message: error.message }, 400);
   // Log only a fixed category or sanitized error code; messages can contain credentials.
   console.error("scorekeeper unexpected API error:", failureCategory(error));
@@ -124,7 +125,8 @@ export async function handleCommand(request: Request): Promise<Response> {
       // session before this write commits.
       const currentSession = await requireSession(request, client);
       assertCsrf(request, currentSession);
-      return executeCommand(client, { requestId, expectedRevision, command });
+      return executeCommand(client, { requestId, expectedRevision, command,
+        actorId: createHash("sha256").update(currentSession.token).digest("hex") });
     });
     return json(result);
   } catch (error) { return handleError(error); }

@@ -6,7 +6,7 @@ import { BACKUP_FORMAT, parseBackup, type Backup, type BackupReferences } from "
 export async function loadBackup(client: DbClient): Promise<Backup> {
   const data = await loadDatabase(client);
   const state = await client.query("select instance_id from public.scorekeeper_state where id=true");
-  const rooms = await client.query("select id, current_membership_version, current_config_version from public.rooms");
+  const rooms = await client.query("select id, current_membership_version, current_config_version from public.rooms where game_type='baohuang'");
   const rounds = await client.query("select id, membership_version, config_version, row_version from public.rounds");
   const players = await client.query("select round_id, round_version from public.round_players");
   const history = await client.query("select round_id, previous_version from public.round_revisions order by round_id, previous_version");

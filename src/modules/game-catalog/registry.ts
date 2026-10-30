@@ -1,5 +1,7 @@
 import { baohuangMetadata } from "../../games/baohuang/metadata";
 import { goujiMetadata } from "../../games/gouji/metadata";
+import { guandanMetadata } from "../../games/guandan/metadata";
+import { doudizhuMetadata } from "../../games/doudizhu/metadata";
 
 export const categories = {
   cards: "纸牌",
@@ -13,6 +15,8 @@ export const categories = {
 export const games = {
   baohuang: baohuangMetadata,
   gouji: goujiMetadata,
+  guandan: guandanMetadata,
+  doudizhu: doudizhuMetadata,
 } satisfies Record<string, {
   id: string;
   category: keyof typeof categories;
@@ -33,7 +37,8 @@ export const categoryCards = [
 export const catalogEntries = [
   { id: "baohuang", category: "cards", label: "保皇", icon: "♠", description: "五人同桌 · 普通与独保", availability: "available" },
   { id: "gouji", category: "cards", label: "够级", icon: "♣", description: "六人两联邦 · 线下结果计分", availability: "available" },
-  { id: "doudizhu", category: "cards", label: "斗地主", icon: "♦", description: "纸牌游戏", availability: "coming-soon" },
+  { id: "guandan", category: "cards", label: "掼蛋", icon: "♥", description: "四人两队 · 名次升级计分", availability: "available" },
+  { id: "doudizhu", category: "cards", label: "斗地主", icon: "♦", description: "三人对抗 · 基础分与高级计分", availability: "available" },
   { id: "regional-mahjong", category: "mahjong", label: "地方麻将", icon: "麻", description: "地区玩法逐步加入", availability: "coming-soon" },
   { id: "chinese-eight-ball", category: "billiards", label: "中式八球", icon: "⑧", description: "台球游戏", availability: "coming-soon" },
   { id: "snooker", category: "billiards", label: "斯诺克", icon: "●", description: "台球游戏", availability: "coming-soon" },

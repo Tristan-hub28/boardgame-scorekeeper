@@ -4,6 +4,8 @@ import type { Session, CommandResult, CommandRequest, LoginRequest } from "../co
 import type { ImportChoices, ImportPreview, CommitImportRequest, ImportReport, PreparedImport } from "../contracts/import";
 import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "../contracts/rooms";
 import type { GoujiData } from "../games/gouji/model";
+import type { GuandanData } from "../games/guandan/model";
+import type { DoudizhuData } from "../games/doudizhu/model";
 import type { GoujiBackup } from "../games/gouji/backup";
 import { validateDatabase } from "./validation";
 import { parseBackup } from "../modules/data-management/backup";
@@ -49,6 +51,13 @@ export class CloudStore implements ApplicationApi {
 
   async loadGouji(): Promise<GoujiData> {
     return this.http.request<GoujiData>("/api/gouji/data");
+  }
+
+  async loadGuandan(): Promise<GuandanData> {
+    return this.http.request<GuandanData>("/api/guandan/data");
+  }
+  async loadDoudizhu(): Promise<DoudizhuData> {
+    return this.http.request<DoudizhuData>("/api/doudizhu/data");
   }
 
   async importGouji(backup: GoujiBackup, expectedRevision: number, requestId: string): Promise<CommandResult> {

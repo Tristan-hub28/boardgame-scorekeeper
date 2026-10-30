@@ -296,6 +296,7 @@ main {
   margin-left: 236px;
   padding: 0 48px;
   min-height: 100vh;
+  min-width: 0;
 }
 .topbar {
   height: 85px;
@@ -305,7 +306,9 @@ main {
   border-bottom: 1px solid #e7eaf0;
   font-size: 12px;
   color: #939ba7;
+  gap: 12px;
 }
+.topbar > * { min-width: 0; overflow-wrap: anywhere; }
 .local-status {
   font-size: 11px;
 }
@@ -315,7 +318,10 @@ main {
   align-items: center;
   gap: 24px;
   margin: 45px 0 32px;
+  min-width: 0;
 }
+.page-heading > * { min-width: 0; }
+.page-heading h1, .section-title h2 { overflow-wrap: anywhere; }
 .page-heading p {
   color: #929aa7;
   font-size: 13px;
@@ -335,7 +341,7 @@ main {
 }
 .metric-grid {
   display: grid;
-  grid-template-columns: repeat(3, 1fr);
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr));
   gap: 18px;
   margin-bottom: 30px;
 }
@@ -346,7 +352,9 @@ main {
   padding: 21px 24px;
   display: flex;
   flex-direction: column;
+  min-width: 0;
 }
+.metric > * { overflow-wrap: anywhere; }
 .metric > span {
   font-size: 12px;
   color: #818b9a;
@@ -366,7 +374,9 @@ main {
   justify-content: space-between;
   align-items: center;
   gap: 12px;
+  min-width: 0;
 }
+.section-title > * { min-width: 0; }
 .spacious {
   margin: 28px 0 18px;
 }
@@ -375,7 +385,7 @@ main {
 }
 .room-grid {
   display: grid;
-  grid-template-columns: repeat(3, minmax(0, 1fr));
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr));
   gap: 18px;
 }
 .room-card {
@@ -725,6 +735,8 @@ main {
   justify-content: space-between;
   gap: 16px;
   margin: 26px 0 19px;
+  flex-wrap: wrap;
+  min-width: 0;
 }
 .room-toolbar > span {
   color: #949caa;
@@ -741,6 +753,7 @@ main {
   gap: 8px;
   flex-wrap: wrap;
   justify-content: flex-end;
+  min-width: 0;
 }
 .room-toolbar button {
   font-size: 11px;
@@ -844,6 +857,7 @@ main {
   gap: 20px;
   justify-content: flex-end;
   margin-top: 8px;
+  flex-wrap: wrap;
 }
 .history-actions button {
   font-size: 11px;
@@ -973,16 +987,18 @@ main {
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 24px;
+  padding: max(12px, env(safe-area-inset-top)) max(12px, env(safe-area-inset-right)) max(12px, env(safe-area-inset-bottom)) max(12px, env(safe-area-inset-left));
 }
 .modal {
   background: #fff;
   border: 1px solid #e1e6ee;
   border-radius: 20px;
-  width: 470px;
+  width: min(470px, 100%);
   max-width: 100%;
-  max-height: 90dvh;
-  overflow: auto;
+  max-height: 100%;
+  min-width: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
   padding: 26px 30px;
   box-shadow: 0 20px 80px #162a4933;
 }
@@ -995,9 +1011,12 @@ main {
   align-items: center;
   gap: 15px;
   margin-bottom: 10px;
+  min-width: 0;
 }
 .modal-header h2 {
   font-size: 21px;
+  min-width: 0;
+  overflow-wrap: anywhere;
 }
 .icon-button {
   border: 0;
@@ -1018,6 +1037,7 @@ main {
   margin-top: 25px;
   padding-top: 20px;
   border-top: 1px solid #eef0f4;
+  flex-wrap: wrap;
 }
 .form-footer > .hint {
   margin-right: auto;
@@ -1065,7 +1085,9 @@ main {
   font-size: 12px;
   box-shadow: 0 8px 25px #24384d25;
   max-width: calc(100vw - 30px);
+  overflow-wrap: anywhere;
 }
+.toast > :first-child { min-width: 0; }
 .toast button {
   background: transparent;
   color: #fff;
@@ -1296,9 +1318,6 @@ main {
   .page-heading {
     margin-top: 50px;
   }
-  .room-grid {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
 }
 @media (max-width: 1100px) {
   .sidebar {
@@ -1309,7 +1328,6 @@ main {
     margin-left: 205px;
     padding: 0 28px;
   }
-  .room-grid,
   .players-grid {
     grid-template-columns: repeat(2, minmax(0, 1fr));
   }
@@ -1320,7 +1338,7 @@ main {
     align-items: flex-start;
   }
   .room-toolbar > div {
-    max-width: 75%;
+    max-width: 100%;
   }
   .start-card {
     padding: 30px;
@@ -1360,7 +1378,7 @@ main {
   .sidebar nav {
     margin: 0;
     display: grid;
-    grid-template-columns: repeat(5, 1fr);
+    grid-template-columns: repeat(5, minmax(0, 1fr));
     gap: 0;
     height: 70px;
   }
@@ -1380,7 +1398,7 @@ main {
   }
   main {
     margin-left: 0;
-    padding: 0 20px 85px;
+    padding: 0 20px calc(85px + env(safe-area-inset-bottom));
   }
   .topbar {
     height: 60px;
@@ -1428,7 +1446,6 @@ main {
     font-size: 9px;
     line-height: 1.6;
   }
-  .room-grid,
   .players-grid {
     gap: 12px;
   }
@@ -1609,13 +1626,12 @@ main {
     font-size: 27px;
   }
   .modal-backdrop {
-    padding: 10px;
+    padding: max(10px, env(safe-area-inset-top)) max(10px, env(safe-area-inset-right)) max(10px, env(safe-area-inset-bottom)) max(10px, env(safe-area-inset-left));
     align-items: center;
   }
   .modal {
     padding: 19px 18px;
     border-radius: 16px;
-    max-height: 94dvh;
   }
   .modal-header h2 {
     font-size: 19px;
@@ -1766,7 +1782,8 @@ main {
 .gouji-home-tools .hint { margin-top: 10px; }
 .gouji-form, .gouji-schemes { display: grid; gap: 1rem; min-width: 0; }
 .gouji-form label, .gouji-form-grid label, .gouji-lineup-grid label { display: grid; gap: .35rem; min-width: 0; }
-.gouji-form-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .8rem; }
+.gouji-form-grid label, .gouji-lineup-grid label { margin: 0; }
+.gouji-form-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 170px), 1fr)); gap: .8rem; }
 .gouji-create-form { display: grid; gap: 16px; min-width: 0; }
 .gouji-app .modal.wide { width: min(920px, 100%); max-height: min(92dvh, 940px); overscroll-behavior: contain; }
 .gouji-create-section { border: 1px solid #e7eaf0; border-radius: 14px; background: #fbfcfe; padding: 18px 20px; }
@@ -1783,13 +1800,13 @@ main {
 .gouji-create-section .gouji-federation-grid { margin-top: 14px; }
 .gouji-advanced { margin-top: 14px; border-top: 1px solid #e5e9f0; }
 .gouji-advanced p { color: #788496; font-size: 12px; }
-.gouji-federation-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; min-width: 0; }
+.gouji-federation-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; min-width: 0; }
 .gouji-federation-card { border: 1px solid #dce7f7; border-radius: 14px; background: #f2f7ff; padding: 18px; min-width: 0; }
 .gouji-federation-b { background: #f2faf7; border-color: #d9ebe3; }
 .gouji-federation-card .section-title { color: #41628c; margin: 0 0 10px; }
 .gouji-federation-b .section-title { color: #3f806d; }
 .gouji-federation-card .section-title > span { color: #8595aa; font-size: 12px; }
-.gouji-lineup-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.gouji-lineup-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 135px), 1fr)); gap: 9px; }
 .gouji-lineup-grid label { font-size: 11px; color: #677a94; }
 .gouji-lineup-grid select { background: #fff; font-size: 12px; padding: 8px; }
 .gouji-member-list { display: grid; gap: 8px; }
@@ -1824,9 +1841,10 @@ main {
 .gouji-ranks > div { display: grid; gap: .2rem; padding: .65rem; border: 1px solid #dfe5ee; border-radius: .7rem; min-width: 0; }
 .gouji-ranks small { color: #8793a4; }
 .gouji-player-buttons { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: .6rem; }
-.gouji-player-buttons button { display: flex; align-items: center; gap: .45rem; justify-content: flex-start; min-width: 0; text-align: left; }
+.gouji-player-card { min-width: 0; border: 1px solid #e1e4e9; background: #fff; border-radius: 12px; }
+.gouji-player-buttons button { min-width: 0; }
 .gouji-player-name { min-width: 0; flex: 1; overflow-wrap: anywhere; }
-.gouji-player-buttons button.selected, .gouji-toolbar button.selected { border-color: #4775b8; background: #e9f1ff; }
+.gouji-toolbar button.selected { border-color: #4775b8; background: #e9f1ff; }
 .gouji-player-buttons small { flex: none; }
 .gouji-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem; margin: .65rem 0; min-width: 0; }
 .gouji-toolbar > *, .gouji-toolbar button { max-width: 100%; }
@@ -1842,26 +1860,20 @@ main {
 .gouji-opponent-row > * { min-width: 0; }
 .gouji-import { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .5rem; max-width: 100%; }
 .gouji-import input { width: min(250px, 100%); }
-@media (max-width: 1050px) {
-  .gouji-lineup-grid { grid-template-columns: 1fr; }
-}
 @media (max-width: 760px) {
-  .gouji-app .modal-backdrop { align-items: center; padding: 10px; }
-  .gouji-app .modal.wide { width: 100%; max-height: calc(100dvh - 20px); padding: 18px 16px; }
+  .gouji-app .modal.wide { width: 100%; max-height: 100%; padding: 18px 16px; }
   .gouji-create-section { padding: 15px; }
-  .gouji-federation-grid, .gouji-room-functions { grid-template-columns: 1fr; }
-  .gouji-lineup-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); }
-  .gouji-form-grid, .gouji-player-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .gouji-room-functions { grid-template-columns: 1fr; }
+  .gouji-player-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gouji-ranks { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .gouji-history-list { grid-template-columns: 1fr; }
 }
 @media (max-width: 460px) {
-  .gouji-create-fields, .gouji-form-grid, .gouji-player-buttons { grid-template-columns: 1fr; }
+  .gouji-create-fields, .gouji-player-buttons { grid-template-columns: 1fr; }
   .gouji-app .metric-grid { gap: 7px; }
   .gouji-app .metric { padding: 12px 9px; }
   .gouji-app .metric > strong { font-size: 20px; }
   .gouji-app .section-title { align-items: flex-start; }
-  .gouji-lineup-grid { grid-template-columns: 1fr; }
   .gouji-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gouji-opponent-row { grid-template-columns: 1fr 1fr; }
   .gouji-progress-link { align-items: flex-start; flex-direction: column; }
@@ -1895,10 +1907,16 @@ main {
 .gouji-rank-slots span { font-size: 12px; }
 .gouji-rank-slots strong { font-size: 14px; max-width: 100%; }
 .gouji-player-buttons { grid-template-columns: repeat(6, minmax(0, 1fr)); gap: 10px; }
-.gouji-player-buttons button { flex-direction: column; align-items: center; justify-content: center; min-height: 136px;
-  padding: 13px 8px; gap: 8px; text-align: center; border-radius: 12px; }
-.gouji-player-buttons button.placed { border-color: #dae2ed; background: #f8fafc; }
-.gouji-player-buttons button.placed .avatar { opacity: .6; }
+.gouji-player-card { display: grid; justify-items: center; align-content: center; min-height: 136px;
+  padding: 9px 6px; gap: 3px; text-align: center; }
+.gouji-player-card.placed { border-color: #dae2ed; background: #f8fafc; }
+.gouji-player-card.placed .avatar { opacity: .6; }
+.gouji-player-card > button { display: grid; justify-items: center; gap: 2px; width: 100%; min-height: 0;
+  padding: 3px; border: 0; background: transparent; border-radius: 8px; text-align: center; }
+.gouji-player-card > button:hover:not(:disabled) { background: #edf3ff; }
+.gouji-player-card > .gouji-rank-choice { color: #6580a5; font-size: 11px; }
+.gouji-player-card > .gouji-event-choice { color: #34475f; }
+.gouji-player-card > .gouji-event-choice strong { font-weight: 650; }
 .gouji-player-buttons strong { width: 100%; flex: initial; font-size: 13px; font-weight: 600; }
 .gouji-player-buttons small { flex: initial; width: 100%; white-space: normal; font-size: 11px; }
 .gouji-opponents { border: 1px solid #e7edf5; border-radius: 13px; background: #f9fbfe; padding: 16px; margin-bottom: 18px; }
@@ -1913,6 +1931,14 @@ main {
   border-radius: 12px; background: #f9fbfe; }
 .gouji-special-summary button:not(:disabled):hover { background: #eef4ff; border-color: #cadbf7; }
 .gouji-special-summary button:disabled { opacity: .55; }
+.gouji-draft-preview { min-width: 0; margin: 12px 0; border: 1px solid #e7edf5; border-radius: 11px; padding: 12px; background: #f9fbfe; }
+.gouji-draft-heading, .gouji-draft-row { display: grid; grid-template-columns: minmax(0, 1fr) 68px 68px;
+  gap: 8px; align-items: center; min-width: 0; padding: 6px 2px; }
+.gouji-draft-heading { color: #8090a5; font-size: 11px; border-bottom: 1px solid #e7edf5; }
+.gouji-draft-row { border-bottom: 1px solid #edf1f6; font-size: 12px; }
+.gouji-draft-row:last-child { border-bottom: 0; }
+.gouji-draft-row > * { min-width: 0; overflow-wrap: anywhere; }
+.gouji-draft-row > span:not(:first-child) { text-align: right; }
 .gouji-special-summary small { color: #7e8ca1; font-size: 11px; }
 .gouji-special-name { min-width: 0; font-weight: 600; overflow-wrap: anywhere; }
 .gouji-events { min-width: 0; }
@@ -2001,7 +2027,7 @@ main {
   .gouji-step-card > .section-title h2 { font-size: 17px; }
   .gouji-rank-slots, .gouji-player-buttons, .gouji-history-ranks { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gouji-rank-slots > div { min-height: 76px; }
-  .gouji-player-buttons button { min-height: 106px; }
+  .gouji-player-card { min-height: 106px; }
   .gouji-special-summary { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .gouji-score-header, .gouji-score-row { grid-template-columns: minmax(0, 1fr) 56px 56px; gap: 8px; }
   .gouji-score-teams > div, .gouji-group-score-grid > div { padding: 13px; }
@@ -2022,4 +2048,48 @@ main {
   .gouji-adjustment-fields { grid-template-columns: 1fr; gap: 0; }
   .gouji-special-buttons button { flex: 1 1 43%; }
   .gouji-score-header, .gouji-score-row { grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 6px; }
+}
+
+/* Four-player Guandan uses the existing room, form and modal surfaces. */
+.guandan-summary-panel { min-width: 0; margin-top: 18px; padding: 20px 24px; }
+.guandan-summary-panel > p { overflow-wrap: anywhere; }
+.guandan-summary-panel > .section-title { margin-bottom: 10px; }
+.guandan-ranking-list { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); gap: 6px 18px; }
+.guandan-ranking-list p { min-width: 0; overflow-wrap: anywhere; }
+.guandan-summary-panel .gouji-history-entry { margin-top: 16px; padding: 0 0 16px; overflow-wrap: anywhere; }
+.guandan-rank-slots, .guandan-player-buttons { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+@media (max-width: 600px) {
+  .guandan-summary-panel { padding: 16px; }
+  .guandan-rank-slots, .guandan-player-buttons { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+
+/* Dou Dizhu uses the shared room, form and modal surfaces. */
+.doudizhu-panel { min-width: 0; margin: 18px 0; padding: 20px 24px; }
+.doudizhu-panel > .section-title { margin-bottom: 10px; }
+.doudizhu-panel p, .doudizhu-panel strong { overflow-wrap: anywhere; }
+.doudizhu-allowed { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); gap: 4px 16px; }
+.doudizhu-allowed > p { grid-column: 1 / -1; }
+.doudizhu-outcome { display: flex; flex-wrap: wrap; gap: 8px 18px; min-width: 0; border: 1px solid #e1e6ee; border-radius: 10px; padding: 8px 14px; }
+.doudizhu-outcome legend { padding: 0 5px; font-weight: 600; }
+.doudizhu-outcome .checkbox-label { margin: 0; }
+.doudizhu-preview { min-width: 0; padding: 16px; }
+.doudizhu-preview > p { overflow-wrap: anywhere; }
+.doudizhu-score-grid { display: grid; gap: 7px; margin-top: 12px; }
+.doudizhu-score-grid > div { display: flex; align-items: center; gap: 10px; min-width: 0; }
+.doudizhu-score-grid > div > span:nth-child(2) { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.doudizhu-score-grid small { display: block; color: #8a919e; }
+.doudizhu-leaderboard { display: grid; gap: 4px; }
+.doudizhu-rank-row { display: grid; grid-template-columns: minmax(100px, 1fr) minmax(150px, 2fr) minmax(130px, 1.4fr) auto;
+  align-items: center; gap: 9px 16px; min-width: 0; padding: 10px 0; border-bottom: 1px solid #edf0f5; }
+.doudizhu-rank-row > * { min-width: 0; overflow-wrap: anywhere; }
+.doudizhu-rank-row > .score { text-align: right; font-size: 18px; }
+.doudizhu-history { padding: 15px 0; border-bottom: 1px solid #edf0f5; min-width: 0; }
+.doudizhu-history > div:first-child { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px 12px; }
+.doudizhu-history > p { margin: 5px 0; }
+.doudizhu-history .gouji-toolbar { margin: 6px 0 0; }
+@media (max-width: 760px) {
+  .doudizhu-panel { padding: 16px; }
+  .doudizhu-rank-row { grid-template-columns: minmax(0, 1fr) auto; }
+  .doudizhu-rank-row > span:nth-child(2), .doudizhu-rank-row > span:nth-child(3) { grid-column: 1; }
+  .doudizhu-rank-row > .score { grid-column: 2; grid-row: 1 / 4; align-self: center; }
 }

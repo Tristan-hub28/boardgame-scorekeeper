@@ -11,7 +11,7 @@ try {
   await page.getByRole("button", { name: /够级本地演示房间/ }).click();
   await page.getByRole("button", { name: /第1组/ }).click();
   await page.getByRole("button", { name: "＋ 记录第1局" }).click();
-  for (let index = 0; index < 6; index++) await page.locator(".gouji-player-buttons button").nth(index).click();
+  for (let index = 0; index < 6; index++) await page.locator(".gouji-rank-choice").nth(index).click();
   await page.getByRole("button", { name: "核对本局" }).click();
   await page.getByRole("button", { name: "确认本局" }).click();
   await page.getByRole("heading", { name: "甲联邦获胜" }).waitFor();

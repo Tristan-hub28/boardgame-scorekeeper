@@ -5,6 +5,8 @@ import {
 import { importHandler } from "./import-http";
 import { roomDeleteHandler } from "./room-http";
 import { handleGoujiData, handleGoujiImport } from "./gouji-http";
+import { handleGuandanData } from "./guandan-http";
+import { handleDoudizhuData } from "./doudizhu-http";
 
 // The host supplies a trusted client IP. Never derive it from request headers.
 export interface RequestContext { clientIp?: string; }
@@ -14,6 +16,8 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/auth/session": handleSession,
   "/api/data": handleData,
   "/api/gouji/data": handleGoujiData,
+  "/api/guandan/data": handleGuandanData,
+  "/api/doudizhu/data": handleDoudizhuData,
   "/api/gouji/import": handleGoujiImport,
   "/api/command": handleCommand,
   "/api/leaderboard": handleLeaderboard,

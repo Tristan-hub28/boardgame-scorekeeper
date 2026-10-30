@@ -1,6 +1,6 @@
 .multi-rankings { min-width: 0; }
 .multi-rankings .page-heading { margin-bottom: 26px; }
-.ranking-games { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin-bottom: 16px; }
+.ranking-games { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 190px), 1fr)); gap: 12px; margin-bottom: 16px; }
 .ranking-games button { display: grid; gap: 5px; min-width: 0; padding: 18px 20px; text-align: left; border-radius: 14px; }
 .ranking-games button.selected { background: #edf3ff; border-color: #9bbaf6; color: #245bba; }
 .ranking-games strong { font-size: 15px; overflow-wrap: anywhere; }
@@ -40,7 +40,7 @@
 .ranking-detail small { overflow-wrap: anywhere; color: #8d9bad; font-size: 11px; }
 .ranking-footnote { margin: 18px 3px; max-width: 920px; color: #8290a3; font-size: 12px; line-height: 1.8; overflow-wrap: anywhere; }
 @media (max-width: 760px) {
-  .ranking-games { gap: 8px; }
+  .ranking-games { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .ranking-games button { padding: 14px 11px; }
   .ranking-games strong { font-size: 13px; }
   .ranking-main { padding: 0 15px 8px; }

@@ -9,6 +9,7 @@ import { defaultScheme } from "../src/games/gouji/core/rules";
 import { goujiPlayerHistory } from "../src/games/gouji/history";
 import { buildRankingSnapshot } from "../src/modules/rankings/statistics";
 import { emptyDatabase } from "../src/domain/store";
+import { loadBackup } from "../server/postgres/backup";
 
 test("isolated database persists real lineup, group result, revision, revocation and replacement", async () => {
   const { engine, client } = await localDatabase();
@@ -23,6 +24,9 @@ test("isolated database persists real lineup, group result, revision, revocation
       scheme: { id: DEFAULT_GOUJI_SCHEME_ID, version: 1 }, regularCount: 2,
     } })).entityId!;
     await client.query("commit");
+    const baohuangBackup = await loadBackup(client);
+    assert.equal(baohuangBackup.data.rooms.length, 0);
+    assert.deepEqual(baohuangBackup.references.rooms, {});
     const groupId = (await applyGoujiCommand(client, { action: "gouji.group.create", payload: { roomId } })).entityId!;
     const firstInput: RoundInput = { participants: lineup, order: [ids[0], ids[3], ids[1], ids[4], ids[2], ids[5]], openings: {}, events: [] };
     const firstId = (await applyGoujiCommand(client, { action: "gouji.round.save", payload: {
