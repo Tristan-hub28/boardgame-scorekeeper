@@ -44,6 +44,8 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
   const [report,setReport] = useState<ImportReport>();
   const [pending,setPending] = useState<CommitImportRequest | undefined>(recoverPending);
   const [busy,setBusy] = useState(false), [error,setError] = useState("");
+  const [fullExportMessage,setFullExportMessage] = useState("");
+  const [fullExportError,setFullExportError] = useState("");
   const [fullBusy,setFullBusy] = useState(false);
   const [downloaded,setDownloaded] = useState(false), [confirmed,setConfirmed] = useState(false);
   const [filter,setFilter] = useState("attention"), [page,setPage] = useState(0);
@@ -62,6 +64,23 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
     if (busyRef.current) return;
     busyRef.current = true; setBusy(true); setError("");
     try { await work(); } catch (e) { failure(e); } finally { busyRef.current = false; setBusy(false); }
+  }
+  async function exportAll() {
+    if (busyRef.current || pending) return;
+    busyRef.current = true; setBusy(true); setFullExportError("");
+    setFullExportMessage("正在从云端读取全部房间和历史记录，请稍候…");
+    try {
+      const content = await api.exportFullData();
+      const date = new Date();
+      const stamp = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}-${String(date.getHours()).padStart(2,"0")}-${String(date.getMinutes()).padStart(2,"0")}`;
+      const name = `boardgame-full-backup-${stamp}.json`;
+      download(name, content);
+      setFullExportMessage(`已向浏览器发送 ${name}，请查看浏览器下载列表并将文件另存到安全位置。`);
+    } catch (e) {
+      if (e instanceof CloudError && e.status === 401) onSessionExpired();
+      setFullExportMessage("");
+      setFullExportError((e as Error).message || "备份失败，请稍后重试。");
+    } finally { busyRef.current = false; setBusy(false); }
   }
   function invalidate() { setPrepared(undefined); setDownloaded(false); setConfirmed(false); }
   async function chooseFile(file?: File) {
@@ -114,11 +133,9 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
   return <section className="data-management">
     <div className="page-heading"><div><div className="eyebrow">SETTINGS</div><h1>数据管理</h1><p>保留每一局，也能安全找回。</p></div></div>
     <section className="data-panel"><h2>备份全部数据</h2><p className="hint">按当前共享登录范围导出保皇、够级、掼蛋和斗地主的房间、规则与全部历史记录。</p>
-      <button disabled={busy || !!pending} onClick={() => void run(async () => {
-        const date = new Date();
-        const stamp = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}-${String(date.getHours()).padStart(2,"0")}-${String(date.getMinutes()).padStart(2,"0")}`;
-        download(`boardgame-full-backup-${stamp}.json`, await api.exportFullData());
-      })}>备份全部数据</button>
+      <button disabled={busy || !!pending} onClick={() => void exportAll()}>{busy && fullExportMessage.startsWith("正在") ? "正在生成备份…" : "备份全部数据"}</button>
+      {fullExportMessage && <p role="status" className="hint">{fullExportMessage}</p>}
+      {fullExportError && <p role="alert" className="error">备份失败：{fullExportError}</p>}
     </section>
     <FullRestorePanel api={api} onImported={onImported} onBusy={setFullBusy} />
     <section className="data-panel"><h2>导出保皇数据</h2><p className="hint">下载保皇玩家、房间、积分方案、对局与历史修订的 JSON 备份。够级历史请在够级页面单独导出。</p>

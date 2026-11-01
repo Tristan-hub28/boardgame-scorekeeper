@@ -16,7 +16,7 @@ try {
   const json = (route, body, status = 200, headers = {}) => route.fulfill({
     status, contentType: "application/json", body: JSON.stringify(body), headers,
   });
-  let loggedIn = false;
+  let loggedIn = false, failFullExport = false;
   await context.route(`${origin}/api/**`, route => {
     const request = route.request(), path = new URL(request.url()).pathname;
     if (path === "/api/auth/login") { loggedIn = true; return json(route, {
@@ -27,6 +27,9 @@ try {
     }) : json(route, { error: "UNAUTHORIZED", message: "请先登录" }, 401);
     if (path === "/api/data") return json(route, emptyDatabase());
     if (path.endsWith("/data")) return json(route, { revision: 0, players: [], schemes: [], rooms: [], groups: [], rounds: [] });
+    if (path === "/api/backup/full") return failFullExport
+      ? json(route, { error: "EXPORT_FAILED", message: "云端备份失败" }, 500)
+      : json(route, { format: "tongzhuo-full-backup", formatVersion: 1, counts: { rooms: 0, players: 0, rounds: 0 } });
     if (path === "/api/backup/full/preview") {
       const mode = request.postDataJSON().mode;
       return json(route, { counts: { rooms: 4, players: 8, rounds: 12,
@@ -52,6 +55,15 @@ try {
   }
   await page.getByRole("button", { name: /设置/ }).click();
   await page.getByRole("heading", { name: "恢复全部数据" }).waitFor();
+  const downloadEvent = page.waitForEvent("download");
+  await page.getByRole("button", { name: "备份全部数据" }).click();
+  const saved = await downloadEvent;
+  assert.match(saved.suggestedFilename(), /^boardgame-full-backup-\d{4}-\d{2}-\d{2}-\d{2}-\d{2}\.json$/);
+  await page.getByText("请查看浏览器下载列表", { exact: false }).waitFor();
+  failFullExport = true;
+  await page.getByRole("button", { name: "备份全部数据" }).click();
+  await page.getByRole("alert").filter({ hasText: "备份失败：云端备份失败" }).waitFor();
+  failFullExport = false;
   await page.getByLabel("选择备份文件").first().setInputFiles({
     name: "boardgame-full-backup-test.json", mimeType: "application/json", buffer: Buffer.from("{}"),
   });
