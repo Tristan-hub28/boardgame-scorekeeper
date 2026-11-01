@@ -24,7 +24,7 @@ export async function handleFullBackupExport(request: Request): Promise<Response
     if (request.method !== "GET") throw new ApiError(405, "请求方式无效", "METHOD_NOT_ALLOWED");
     await requireSession(request);
     const backup = await transaction(async client => {
-      await requireSession(request, client);
+      await requireSession(request, client, false);
       return loadFullBackup(client);
     }, true);
     return new Response(JSON.stringify(backup), { headers: {

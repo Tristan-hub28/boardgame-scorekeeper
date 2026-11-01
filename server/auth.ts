@@ -62,10 +62,10 @@ export function clearSessionCookie(): string {
 }
 
 export interface Session { token: string; csrfToken: string; expiresAt: string; }
-export async function requireSession(request: Request, client?: DbClient): Promise<Session> {
+export async function requireSession(request: Request, client?: DbClient, lockSession = true): Promise<Session> {
   const token = cookieToken(request);
   if (!token) throw new ApiError(401, "请先输入内测访问密码", "UNAUTHORIZED");
-  const lookup = (db: DbClient) => lookupSession(db, sha256(token), !!client);
+  const lookup = (db: DbClient) => lookupSession(db, sha256(token), !!client && lockSession);
   const result = client ? await lookup(client) : await transaction(lookup, true);
   if (result.rows.length !== 1) throw new ApiError(401, "登录已过期，请重新验证", "UNAUTHORIZED");
   const csrfToken = csrfFor(token);
