@@ -7,6 +7,8 @@ import { roomDeleteHandler } from "./room-http";
 import { handleGoujiData, handleGoujiImport } from "./gouji-http";
 import { handleGuandanData } from "./guandan-http";
 import { handleDoudizhuData } from "./doudizhu-http";
+import { handleFullBackupExport } from "./full-backup";
+import { fullRestoreHandler } from "./full-restore-http";
 
 // The host supplies a trusted client IP. Never derive it from request headers.
 export interface RequestContext { clientIp?: string; }
@@ -23,6 +25,11 @@ const handlers: Record<string, (request: Request) => Promise<Response>> = {
   "/api/leaderboard": handleLeaderboard,
   "/api/history": handleHistory,
   "/api/export": handleExport,
+  "/api/backup/full": handleFullBackupExport,
+  "/api/backup/full/preview": fullRestoreHandler("preview"),
+  "/api/backup/full/prepare": fullRestoreHandler("prepare"),
+  "/api/backup/full/commit": fullRestoreHandler("commit"),
+  "/api/backup/full/result": fullRestoreHandler("result"),
   "/api/import/preview": importHandler("preview"),
   "/api/import/prepare": importHandler("prepare"),
   "/api/import/commit": importHandler("commit"),

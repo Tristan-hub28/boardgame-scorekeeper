@@ -7,6 +7,11 @@ import type { DeleteRoomInput, DeleteRoomPreview, DeleteRoomReport } from "./roo
 export interface DataManagementApi {
   load(): Promise<Database>;
   exportData(): Promise<string>;
+  exportFullData(): Promise<string>;
+  previewFullRestore(backup: unknown, mode: "merge" | "overwrite"): Promise<import("../modules/data-management/full-backup").FullRestorePreview>;
+  prepareFullRestore(backup: unknown, mode: "merge" | "overwrite"): Promise<import("../modules/data-management/full-backup").FullRestorePrepared>;
+  commitFullRestore(backup: unknown, mode: "merge" | "overwrite", token: string, requestId: string): Promise<import("../modules/data-management/full-backup").FullRestoreReport>;
+  fullRestoreResult(requestId: string): Promise<{ report: import("../modules/data-management/full-backup").FullRestoreReport | null }>;
   previewImport(backup: unknown, choices: ImportChoices, expectedRevision: number): Promise<ImportPreview>;
   prepareImport(backup: unknown, choices: ImportChoices, expectedRevision: number): Promise<PreparedImport>;
   commitImport(input: CommitImportRequest): Promise<ImportReport>;

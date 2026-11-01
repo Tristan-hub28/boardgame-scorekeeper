@@ -82,6 +82,30 @@ export class CloudStore implements ApplicationApi {
     return JSON.stringify(db);
   }
 
+  async exportFullData(): Promise<string> {
+    const backup = await this.http.request<unknown>("/api/backup/full");
+    if (!backup || typeof backup !== "object" || (backup as { format?: string }).format !== "tongzhuo-full-backup")
+      throw new CloudError(500, "BAD_DATA", "完整备份格式无效，请稍后重试。");
+    return JSON.stringify(backup);
+  }
+
+  async previewFullRestore(backup: unknown, mode: "merge" | "overwrite") {
+    return this.http.request<import("../modules/data-management/full-backup").FullRestorePreview>("/api/backup/full/preview",
+      { method: "POST", headers: this.writeHeaders(), body: JSON.stringify({ backup, mode }) });
+  }
+  async prepareFullRestore(backup: unknown, mode: "merge" | "overwrite") {
+    return this.http.request<import("../modules/data-management/full-backup").FullRestorePrepared>("/api/backup/full/prepare",
+      { method: "POST", headers: this.writeHeaders(), body: JSON.stringify({ backup, mode }) });
+  }
+  async commitFullRestore(backup: unknown, mode: "merge" | "overwrite", token: string, requestId: string) {
+    return this.http.request<import("../modules/data-management/full-backup").FullRestoreReport>("/api/backup/full/commit",
+      { method: "POST", headers: this.writeHeaders(), body: JSON.stringify({ backup, mode, token, requestId }) });
+  }
+  async fullRestoreResult(requestId: string) {
+    return this.http.request<{ report: import("../modules/data-management/full-backup").FullRestoreReport | null }>(
+      `/api/backup/full/result?requestId=${encodeURIComponent(requestId)}`);
+  }
+
   async previewRoomDelete(roomId: string): Promise<DeleteRoomPreview> {
     return this.http.request("/api/rooms/delete/preview",{ method:"POST",headers:this.writeHeaders(),body:JSON.stringify({ roomId }) });
   }

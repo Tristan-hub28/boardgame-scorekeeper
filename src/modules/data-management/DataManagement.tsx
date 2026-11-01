@@ -5,6 +5,7 @@ import type { DataManagementApi } from "../../contracts/client";
 import { download } from "../../shared/browser/download";
 import type { ImportChoice, ImportChoices, ImportItem, ImportPreview } from "../../contracts/import";
 import type { CommitImportRequest, ImportReport, PreparedImport } from "../../contracts/import";
+import { FullRestorePanel } from "./FullRestorePanel";
 
 const kindNames = { player: "玩家", scheme: "积分方案", room: "房间", membership: "成员版本", config: "配置版本", round: "对局" };
 const statusNames = { new: "新数据", duplicate: "完全重复", conflict: "内容冲突", suspected: "疑似重复" };
@@ -43,14 +44,15 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
   const [report,setReport] = useState<ImportReport>();
   const [pending,setPending] = useState<CommitImportRequest | undefined>(recoverPending);
   const [busy,setBusy] = useState(false), [error,setError] = useState("");
+  const [fullBusy,setFullBusy] = useState(false);
   const [downloaded,setDownloaded] = useState(false), [confirmed,setConfirmed] = useState(false);
   const [filter,setFilter] = useState("attention"), [page,setPage] = useState(0);
   const requestSequence = useRef(0), busyRef = useRef(false);
-  useEffect(() => { onLock(busy || !!pending); return () => onLock(false); },[busy,pending,onLock]);
+  useEffect(() => { onLock(busy || !!pending || fullBusy); return () => onLock(false); },[busy,pending,fullBusy,onLock]);
   useEffect(() => {
-    const guard = (e: BeforeUnloadEvent) => { if (pending || busy) { e.preventDefault(); } };
+    const guard = (e: BeforeUnloadEvent) => { if (pending || busy || fullBusy) { e.preventDefault(); } };
     window.addEventListener("beforeunload",guard); return () => window.removeEventListener("beforeunload",guard);
-  },[pending,busy]);
+  },[pending,busy,fullBusy]);
   function failure(e: unknown) {
     if (e instanceof CloudError && e.status === 401) { onSessionExpired(); return; }
     setError((e as Error).message);
@@ -111,6 +113,14 @@ export function DataManagement({ api, onImported, onSessionExpired, onLock }: {
   const dirty = preview?.items.some(i => effectiveChoice(i) !== i.choice) ?? false;
   return <section className="data-management">
     <div className="page-heading"><div><div className="eyebrow">SETTINGS</div><h1>数据管理</h1><p>保留每一局，也能安全找回。</p></div></div>
+    <section className="data-panel"><h2>备份全部数据</h2><p className="hint">按当前共享登录范围导出保皇、够级、掼蛋和斗地主的房间、规则与全部历史记录。</p>
+      <button disabled={busy || !!pending} onClick={() => void run(async () => {
+        const date = new Date();
+        const stamp = `${date.getFullYear()}-${String(date.getMonth()+1).padStart(2,"0")}-${String(date.getDate()).padStart(2,"0")}-${String(date.getHours()).padStart(2,"0")}-${String(date.getMinutes()).padStart(2,"0")}`;
+        download(`boardgame-full-backup-${stamp}.json`, await api.exportFullData());
+      })}>备份全部数据</button>
+    </section>
+    <FullRestorePanel api={api} onImported={onImported} onBusy={setFullBusy} />
     <section className="data-panel"><h2>导出保皇数据</h2><p className="hint">下载保皇玩家、房间、积分方案、对局与历史修订的 JSON 备份。够级历史请在够级页面单独导出。</p>
       <button disabled={busy || !!pending} onClick={() => void run(async () => download(`同桌保皇备份-${new Date().toISOString().slice(0,10)}.json`,await api.exportData()))}>导出保皇数据</button>
     </section>
