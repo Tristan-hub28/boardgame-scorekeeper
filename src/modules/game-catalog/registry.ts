@@ -2,6 +2,7 @@ import { baohuangMetadata } from "../../games/baohuang/metadata";
 import { goujiMetadata } from "../../games/gouji/metadata";
 import { guandanMetadata } from "../../games/guandan/metadata";
 import { doudizhuMetadata } from "../../games/doudizhu/metadata";
+import { eightballMetadata } from "../../games/eightball/metadata";
 
 export const categories = {
   cards: "纸牌",
@@ -17,6 +18,7 @@ export const games = {
   gouji: goujiMetadata,
   guandan: guandanMetadata,
   doudizhu: doudizhuMetadata,
+  eightball: eightballMetadata,
 } satisfies Record<string, {
   id: string;
   category: keyof typeof categories;
@@ -30,7 +32,7 @@ export type CatalogGameId = keyof typeof games;
 export const categoryCards = [
   { id: "cards", icon: "♠", description: "熟悉的纸牌游戏，和朋友再开一桌。" },
   { id: "mahjong", icon: "麻", description: "各地玩法，慢慢加入同桌。" },
-  { id: "billiards", icon: "●", description: "从开球到决胜局，留下每场记录。" },
+  { id: "billiards", icon: "🎱", description: "从开球到决胜局，留下每场记录。" },
   { id: "board", icon: "◇", description: "更多面对面的游戏，正在准备。" },
 ] as const satisfies readonly { id: keyof typeof categories; icon: string; description: string }[];
 
@@ -40,7 +42,8 @@ export const catalogEntries = [
   { id: "guandan", category: "cards", label: "掼蛋", icon: "♥", description: "四人两队 · 名次升级计分", availability: "available" },
   { id: "doudizhu", category: "cards", label: "斗地主", icon: "♦", description: "三人对抗 · 基础分与高级计分", availability: "available" },
   { id: "regional-mahjong", category: "mahjong", label: "地方麻将", icon: "麻", description: "地区玩法逐步加入", availability: "coming-soon" },
-  { id: "chinese-eight-ball", category: "billiards", label: "中式八球", icon: "⑧", description: "台球游戏", availability: "coming-soon" },
+  { id: "eightball", category: "billiards", label: "中式黑八", icon: "⑧", description: "单打 · 双打 · 多人轮换", availability: "available" },
+  { id: "billiards-points", category: "billiards", label: "台球追分", icon: "●", description: "玩法正在准备", availability: "coming-soon" },
   { id: "snooker", category: "billiards", label: "斯诺克", icon: "●", description: "台球游戏", availability: "coming-soon" },
   { id: "more-board-games", category: "board", label: "更多桌游", icon: "◇", description: "多人游戏逐步加入", availability: "coming-soon" },
 ] as const satisfies readonly {

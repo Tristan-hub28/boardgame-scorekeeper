@@ -10,6 +10,7 @@ import { DEFAULT_GOUJI_SCHEME_ID } from "../core/constants";
 import { makeGoujiBackup, parseGoujiBackup, type GoujiBackup } from "../backup";
 import { download } from "../../../shared/browser/download";
 import { goujiPlayerHistory } from "../history";
+import { MatchLeaderboard } from "../../../modules/match-leaderboard/MatchLeaderboard";
 
 type Act = (action: string, payload: Record<string, unknown>, success?: string) => Promise<{ ok: boolean; entityId?: string }>;
 const blankLineup = (): RoundInput["participants"] => Array.from({ length: 6 }, (_, i) => ({
@@ -384,6 +385,7 @@ export function GoujiApp({ api, act, onBack, onImported }: {
   const [data, setData] = useState<GoujiData>();
   const [error, setError] = useState("");
   const [roomId, setRoomId] = useState<string>();
+  const [showMatchRanking, setShowMatchRanking] = useState(false);
   const [groupId, setGroupId] = useState<string>();
   const [view, setView] = useState<"home" | "create" | "schemes" | "room" | "round" | "settlement">("home");
   const [schemeReturn, setSchemeReturn] = useState<"home" | "create" | "room">("home");
@@ -587,6 +589,7 @@ export function GoujiApp({ api, act, onBack, onImported }: {
       {room.status === "active" && <button className="primary" onClick={() => void run("gouji.group.create", { roomId: room.id }, "新组已创建")
         .then(result => { if (result.ok) { setGroupId(result.entityId); setView("settlement"); } })}
         disabled={latestGroup?.result.status === "in-progress"}>＋ 开始新组</button>}</div>
+    <div className="gouji-toolbar"><button onClick={() => setShowMatchRanking(true)}>本场排行榜</button></div>
     <div className="metric-grid gouji-room-metrics">
       <Metric label="当前分组" value={latestGroup ? `第 ${latestGroup.number} 组` : "待开始"} note={latestGroup ?
         `常规局 ${latestGroup.result.regularCompleted}/${latestGroup.regularCount}` : "准备好就开始"} />
@@ -747,6 +750,13 @@ export function GoujiApp({ api, act, onBack, onImported }: {
     </>;
   }
   return <div className="gouji-app">{error && <p className="error" role="alert">{error}</p>}{content}
+    {showMatchRanking && room && data && <Modal title="本场排行榜" onClose={() => setShowMatchRanking(false)} wide>
+      <MatchLeaderboard name={playerName} rows={goujiPlayerHistory(data, room.id).map(row => ({
+        playerId: row.playerId, points: row.points, played: row.groups,
+        wins: row.wins, draws: row.draws, losses: row.losses,
+        note: `实际参与 ${row.playedRounds} 局`,
+      }))} />
+    </Modal>}
     {confirm && <Modal title={confirm.kind === "round" ? "撤销本局" : "删除整组成绩"} onClose={() => setConfirm(undefined)}>
       <p>记录会保留在历史中，有效积分和组级结果会重新计算。</p>
       <label>操作原因<textarea value={confirmReason} onChange={event => setConfirmReason(event.target.value)} /></label>

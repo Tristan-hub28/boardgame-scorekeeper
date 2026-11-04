@@ -1,6 +1,9 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import type { Mode, Room, Round } from "../core/types";
-import { timeLabel } from "../../../shared/ui";
+import { Modal, timeLabel } from "../../../shared/ui";
+import { rankingRounds } from "../core/rankings";
+import { statistics } from "../core/statistics";
+import { MatchLeaderboard } from "../../../modules/match-leaderboard/MatchLeaderboard";
 import { statusNames } from "../../../modules/rooms/presentation";
 
 const modeName = (mode: Mode) => mode === "standard" ? "标准计分" : "综合计分";
@@ -23,6 +26,11 @@ export function RoomPage({ room, rounds, playerName, allPlayers, showHistory,
   history: ReactNode;
   management: ReactNode;
 }) {
+  const [showMatchRanking, setShowMatchRanking] = useState(false);
+  const effective = rankingRounds(rounds).filter(r => r.playerIds.length === 5 &&
+    new Set(r.playerIds).size === 5 && r.playerIds.includes(r.emperorId) && r.playerIds.includes(r.guardId) &&
+    r.playerIds.every(id => Number.isFinite(r.finalScores[id])));
+  const matchRows = statistics(effective, [...new Set(effective.flatMap(r => r.playerIds))]);
   return (
     <>
       <button
@@ -81,6 +89,7 @@ export function RoomPage({ room, rounds, playerName, allPlayers, showHistory,
           局已完成
         </span>
         <div>
+          <button onClick={() => setShowMatchRanking(true)}>本场排行榜</button>
           {room.status !== "ended" && (
             <>
               <button
@@ -116,6 +125,9 @@ export function RoomPage({ room, rounds, playerName, allPlayers, showHistory,
           )}
         </div>
       </div>
+      {showMatchRanking && <Modal title="本场排行榜" onClose={() => setShowMatchRanking(false)} wide>
+        <MatchLeaderboard rows={matchRows} name={playerName} />
+      </Modal>}
       <section className="panel">
         <div className="section-title panel-header">
           <h2>积分榜</h2>

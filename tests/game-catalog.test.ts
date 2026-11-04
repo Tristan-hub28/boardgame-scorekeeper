@@ -10,7 +10,7 @@ test("every category has a distinct display entry and every preview stays outsid
 
   const available = catalogEntries.filter(game => game.availability === "available");
   assert.deepEqual(available.map(game => game.id), Object.keys(games));
-  assert.deepEqual(available.map(game => game.id), ["baohuang", "gouji", "guandan", "doudizhu"]);
+  assert.deepEqual(available.map(game => game.id), ["baohuang", "gouji", "guandan", "doudizhu", "eightball"]);
   assert.deepEqual(previewGames.map(game => game.id),
     catalogEntries.filter(game => game.availability === "coming-soon").map(game => game.id));
   for (const game of previewGames)

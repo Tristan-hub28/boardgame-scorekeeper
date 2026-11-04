@@ -27,6 +27,7 @@ import { previewGames, type CategoryId } from "../modules/game-catalog/registry"
 import { GoujiApp } from "../games/gouji/ui/GoujiApp";
 import { GuandanApp } from "../games/guandan/ui/GuandanApp";
 import { DoudizhuApp } from "../games/doudizhu/ui/DoudizhuApp";
+import { EightBallApp } from "../games/eightball/ui/EightBallApp";
 
 export default function App() {
   const [api] = useState(() => new CloudStore());
@@ -62,7 +63,7 @@ export default function App() {
       ? db.players.find((p) => p.id === page.id)
       : undefined;
   const navigation = [
-    { kind: "catalog", label: "房间", icon: "⌂" },
+    { kind: "catalog", label: page.kind === "eightball" ? "对局" : "房间", icon: "⌂" },
     { kind: "rankings", label: "排行榜", icon: "♔" },
     { kind: "players", label: "玩家库", icon: "♧" },
     { kind: "history", label: "历史战绩", icon: "◷" },
@@ -259,7 +260,7 @@ export default function App() {
               disabled={importLocked}
               className={
                 page.kind === item.kind ||
-                (item.kind === "catalog" && ["baohuang", "gouji", "guandan", "doudizhu", "room", "preview", "archived"].includes(page.kind)) ||
+                (item.kind === "catalog" && ["baohuang", "gouji", "guandan", "doudizhu", "eightball", "room", "preview", "archived"].includes(page.kind)) ||
                 (item.kind === "players" && page.kind === "profile")
                   ? "active"
                   : ""
@@ -302,6 +303,8 @@ export default function App() {
                     ? "房间 / 掼蛋"
                   : page.kind === "doudizhu"
                     ? "房间 / 斗地主"
+                  : page.kind === "eightball"
+                    ? "台球 / 中式黑八"
                   : page.kind === "preview"
                     ? `房间 / ${previewGame?.label ?? "即将推出"}`
                     : page.kind === "profile"
@@ -309,7 +312,7 @@ export default function App() {
                       : "朋友之间的游戏记录"}
           </span>
           <span className="local-status">
-            <span className="local-dot" /> {busy ? "正在保存到云端…" : refreshing ? "正在读取云端…" : "云端数据已连接"}
+            <span className="local-dot" /> {page.kind === "eightball" ? "黑八记录仅保存在本机" : busy ? "正在保存到云端…" : refreshing ? "正在读取云端…" : "云端数据已连接"}
           </span>
         </header>
         {stale && (
@@ -338,11 +341,14 @@ export default function App() {
               ? go({ kind: "guandan" })
             : game.id === "doudizhu"
               ? go({ kind: "doudizhu" })
+            : game.id === "eightball"
+              ? go({ kind: "eightball" })
               : go({ kind: "preview", gameId: game.id })} />}
         {page.kind === "gouji" && <GoujiApp api={api} act={act} onBack={() => go({ kind: "catalog" })}
           onImported={refresh} />}
         {page.kind === "guandan" && <GuandanApp api={api} act={act} onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "doudizhu" && <DoudizhuApp api={api} act={act} onBack={() => go({ kind: "catalog" })} />}
+        {page.kind === "eightball" && <EightBallApp players={db.players} onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "preview" && previewGame && <GamePreviewPage game={previewGame}
           onBack={() => go({ kind: "catalog" })} />}
         {page.kind === "baohuang" && (

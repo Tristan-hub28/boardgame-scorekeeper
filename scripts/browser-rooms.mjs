@@ -1,6 +1,7 @@
 // Browser + real local PostgreSQL. Never reads .env.local or connects to production.
 import assert from "node:assert/strict";
 import { createHash,randomBytes,randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { localDatabase } from "../tests/local-database.ts";
@@ -70,6 +71,16 @@ try {
   await button("归档房间").click();await button("取消归档").waitFor();await home();
   assert.equal(await recent("结束后改名").count(),0);
   await page.getByRole("button",{name:"归档房间（1）",exact:true}).click();await page.locator(".room-card").filter({hasText:"结束后改名"}).click();
+  await button("本场排行榜").click();
+  const archivedRanking=page.getByRole("dialog",{name:"本场排行榜"});
+  await archivedRanking.getByRole("button",{name:"按胜率"}).click();
+  await mkdir("test-results/baohuang",{recursive:true});
+  for(const width of [320,390,768,1440]){
+    await page.setViewportSize({width,height:844});
+    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),`${width}: archived ranking overflow`);
+    await page.screenshot({path:`test-results/baohuang/match-ranking-${width}.png`,fullPage:false});
+  }
+  await archivedRanking.getByRole("button",{name:"关闭"}).click();
   await button("取消归档").click();await button("归档房间").waitFor();
   await home();await recent("结束后改名").click();
   await button("永久删除房间").click();await page.getByLabel("输入数字 6 确认").waitFor();

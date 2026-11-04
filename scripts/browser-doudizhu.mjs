@@ -114,6 +114,19 @@ try {
   await edit.getByRole("button", { name: "预览结算" }).click();
   await edit.getByRole("button", { name: "确认保存" }).click();
   assert.deepEqual(data.rooms[0].result.totals, { [ids[0]]: -2, [ids[1]]: 1, [ids[2]]: 1 });
+  await page.getByRole("button", { name: "本场排行榜" }).click();
+  const matchRanking = page.getByRole("dialog", { name: "本场排行榜" });
+  assert.match(await matchRanking.innerText(), /斗地主玩家1/);
+  assert.match(await matchRanking.innerText(), /-2/);
+  await matchRanking.getByRole("button", { name: "按胜率" }).click();
+  assert.match(await matchRanking.innerText(), /100.0%/);
+  if (await page.getByRole("button", { name: "关闭提示" }).count()) await page.getByRole("button", { name: "关闭提示" }).click();
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: ranking overflow`);
+    await page.screenshot({ path: `test-results/doudizhu/match-ranking-${width}.png`, fullPage: false });
+  }
+  await matchRanking.getByRole("button", { name: "关闭" }).click();
   for (const width of [320,375,390,430,768,1024,1440]) {
     await page.setViewportSize({ width, height: 844 });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: horizontal overflow`);

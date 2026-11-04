@@ -70,10 +70,10 @@ try {
   assert.equal(await isExpanded("mahjong"), true, "expanded state survives navigation");
   assert.equal(await isExpanded("cards"), true);
   await toggle("billiards").click();
-  await card("中式八球").click();
-  await page.getByRole("heading", { name: "中式八球", exact: true }).waitFor();
-  await page.screenshot({ path: "test-results/catalog-preview.png", fullPage: true });
-  await page.getByRole("button", { name: /返回游戏分类/ }).click();
+  await card("中式黑八").click();
+  await page.getByRole("heading", { name: "创建对局", exact: true }).waitFor();
+  await page.screenshot({ path: "test-results/catalog-eightball.png", fullPage: true });
+  await page.getByRole("button", { name: /返回台球玩法/ }).click();
   await card("保皇").click();
   await page.getByRole("heading", { name: "保皇", exact: true }).waitFor();
   assert.equal(await page.getByRole("button", { name: "＋ 创建新房间" }).count(), 1);
@@ -86,7 +86,7 @@ try {
   assert.equal(await isExpanded("billiards"), true);
   for (const [category, label] of [
     ["mahjong", "地方麻将"],
-    ["billiards", "斯诺克"], ["board", "更多桌游"],
+    ["billiards", "台球追分"], ["billiards", "斯诺克"], ["board", "更多桌游"],
   ]) {
     if (!await isExpanded(category)) await toggle(category).click();
     await card(label).click();

@@ -8,7 +8,7 @@ import { pendingRoomDelete } from "../modules/rooms/pending-delete";
 import type { PreviewGameId } from "../modules/game-catalog/registry";
 
 type Page =
-  | { kind: "catalog" | "baohuang" | "gouji" | "guandan" | "doudizhu" | "players" | "history" | "rankings" | "settings" | "archived" }
+  | { kind: "catalog" | "baohuang" | "gouji" | "guandan" | "doudizhu" | "eightball" | "players" | "history" | "rankings" | "settings" | "archived" }
   | { kind: "preview"; gameId: PreviewGameId }
   | { kind: "room" | "profile"; id: string };
 type Dialog =

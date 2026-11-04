@@ -176,6 +176,17 @@ try {
   assert.equal(writes[0].payload.input.events.length, 1);
   assert.equal(writes[0].payload.input.openings[ids[0]], "open");
   await page.getByRole("button", { name: /返回房间/ }).click();
+  await page.getByRole("button", { name: "本场排行榜" }).click();
+  const matchRanking = page.getByRole("dialog", { name: "本场排行榜" });
+  await matchRanking.getByRole("button", { name: "按胜率" }).click();
+  assert.match(await matchRanking.innerText(), /玩家1/);
+  if (await page.getByRole("button", { name: "关闭提示" }).count()) await page.getByRole("button", { name: "关闭提示" }).click();
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: ranking overflow`);
+    await page.screenshot({ path: `test-results/gouji/match-ranking-${width}.png`, fullPage: false });
+  }
+  await matchRanking.getByRole("button", { name: "关闭" }).click();
   await page.getByRole("button", { name: /返回够级/ }).click();
   await page.locator(".gouji-app .room-card").filter({ hasText: "对头结果房间" }).click();
   await page.getByRole("button", { name: /第1组/ }).click();

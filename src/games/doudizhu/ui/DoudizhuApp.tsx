@@ -4,6 +4,7 @@ import { Avatar, Metric, Modal, Score, timeLabel } from "../../../shared/ui";
 import { DEFAULT_FACTORS, DEFAULT_RULES, replay, settle, validateInput, validatePlayers, validateRules,
   type Factors, type RoundEntry, type RoundInput, type Rules, type Winner } from "../core";
 import type { DoudizhuData, DoudizhuRoom } from "../model";
+import { MatchLeaderboard } from "../../../modules/match-leaderboard/MatchLeaderboard";
 
 type Act = (action: string, payload: Record<string, unknown>, success?: string) => Promise<{ ok: boolean; entityId?: string }>;
 const emptyPlayers = (): [string, string, string] => ["", "", ""];
@@ -88,7 +89,7 @@ function RoundForm({ room, entry, names, onSave, onCancel }: { room: DoudizhuRoo
 export function DoudizhuApp({ api, act, onBack }: { api: CloudStore; act: Act; onBack: () => void }) {
   const [data, setData] = useState<DoudizhuData>(), [error, setError] = useState("");
   const [roomId, setRoomId] = useState<string>();
-  const [modal, setModal] = useState<"create" | "rules" | "players" | "round" | "detail" | "revoke" | "rename" | null>(null);
+  const [modal, setModal] = useState<"create" | "rules" | "players" | "round" | "detail" | "revoke" | "rename" | "ranking" | null>(null);
   const [name, setName] = useState("朋友斗地主局"), [players, setPlayers] = useState<[string, string, string]>(emptyPlayers);
   const [draftRules, setDraftRules] = useState<Rules>(copyRules(DEFAULT_RULES));
   const [entry, setEntry] = useState<RoundEntry>(), [reason, setReason] = useState("");
@@ -118,6 +119,7 @@ export function DoudizhuApp({ api, act, onBack }: { api: CloudStore; act: Act; o
     {room && <><div className="page-heading"><div><div className="eyebrow">三人斗地主 · {room.status === "active" ? "进行中" : room.status === "paused" ? "已暂停" : "已结束"}</div>
       <h1>{room.name}</h1><p>基础分 {room.rules.baseScore} · 规则 v{room.rules.version}</p></div>
       {room.status === "active" && <button className="primary" onClick={() => { setEntry(undefined); setModal("round"); }}>＋ 记录新一局</button>}</div>
+      <div className="gouji-toolbar"><button onClick={() => setModal("ranking")}>本场排行榜</button></div>
       <div className="metric-grid"><Metric label="已记录对局" value={room.result.rounds.length} note="仅统计未撤销的对局" />
         <Metric label="当前基础分" value={room.rules.baseScore} note={room.rules.advanced.enabled ? "高级计分已启用" : "默认仅使用基础分"} />
         <Metric label="上场玩家" value={room.players.length} note={room.players.map(names).join("、")} /></div>
@@ -146,6 +148,10 @@ export function DoudizhuApp({ api, act, onBack }: { api: CloudStore; act: Act; o
                 <button className="danger" onClick={() => { setEntry(item); setReason(""); setModal("revoke"); }}>撤销</button></>}</div></article>;
         }) : <p className="hint">还没有对局记录。</p>}
       </section></>}
+    {modal === "ranking" && room && <Modal title="本场排行榜" onClose={close} wide>
+      <MatchLeaderboard name={names} rows={room.result.stats.map(row => ({ playerId: row.playerId,
+        points: row.points, played: row.played, wins: row.wins, draws: 0, losses: row.losses }))} />
+    </Modal>}
     {modal === "create" && data && <Modal title="创建斗地主房间" onClose={close} wide><form className="gouji-form" onSubmit={event => { event.preventDefault(); try {
       validatePlayers(players); validateRules(draftRules);
       void run("doudizhu.room.create", { name, players, rules: draftRules }, "斗地主房间已创建").then(result => { if (result.ok) { close(); setRoomId(result.entityId); } });

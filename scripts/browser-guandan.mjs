@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import { createServer } from "vite";
 import { chromium } from "playwright-core";
 import { randomUUID } from "node:crypto";
+import { mkdir } from "node:fs/promises";
 import { emptyDatabase } from "../src/domain/store.ts";
 import { DEFAULT_RULES, replay } from "../src/games/guandan/core.ts";
 
@@ -73,6 +74,18 @@ try {
   await dialog.getByRole("button", { name: "确认保存" }).click();
   await page.getByText("甲队 2 → 6").waitFor();
   assert.equal(room.result.levels[0], 4);
+  await page.getByRole("button", { name: "本场排行榜" }).click();
+  const matchRanking = page.getByRole("dialog", { name: "本场排行榜" });
+  assert.match(await matchRanking.innerText(), /测试玩家1/);
+  assert.match(await matchRanking.innerText(), /累计升级 4 级/);
+  await mkdir("test-results/guandan", { recursive: true });
+  if (await page.getByRole("button", { name: "关闭提示" }).count()) await page.getByRole("button", { name: "关闭提示" }).click();
+  for (const width of [320,390,768,1440]) {
+    await page.setViewportSize({ width, height: 844 });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), `${width}: ranking overflow`);
+    await page.screenshot({ path: `test-results/guandan/match-ranking-${width}.png`, fullPage: false });
+  }
+  await matchRanking.getByRole("button", { name: "关闭" }).click();
   await page.getByRole("navigation").getByRole("button", { name: /排行榜/ }).click();
   await page.getByRole("button", { name: /掼蛋.*个人胜率与队伍比赛/ }).click();
   await page.getByRole("heading", { name: "胜率榜" }).waitFor();

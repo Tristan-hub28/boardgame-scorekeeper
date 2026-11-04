@@ -6,6 +6,7 @@ import { DEFAULT_RULES, LEVELS, replay, validateHand, validateLineup, validateRu
   type Entry, type HandInput, type Rules, type Team } from "../core";
 import type { GuandanData, GuandanRoom } from "../model";
 import { guandanStatistics } from "../statistics";
+import { MatchLeaderboard } from "../../../modules/match-leaderboard/MatchLeaderboard";
 
 type Act = (action: string, payload: Record<string, unknown>, success?: string) => Promise<{ ok: boolean; entityId?: string }>;
 const teamName = (team: Team) => team === "a" ? "甲队" : "乙队";
@@ -124,7 +125,7 @@ export function GuandanApp({ api, act, onBack }: { api: CloudStore; act: Act; on
   const [name, setName] = useState("朋友掼蛋局"), [lineup, setLineup] = useState<[string,string,string,string]>(["", "", "", ""]);
   const [createRules, setCreateRules] = useState<Rules>(structuredClone(DEFAULT_RULES));
   const [initialLevels, setInitialLevels] = useState<[number,number]>([0,0]);
-  const [modal, setModal] = useState<"rules" | "createRules" | "hand" | "correction" | "revoke" | null>(null);
+  const [modal, setModal] = useState<"rules" | "createRules" | "hand" | "correction" | "revoke" | "ranking" | null>(null);
   const [editing, setEditing] = useState<Extract<Entry, { kind: "hand" }>>();
   const [revoking, setRevoking] = useState<Entry>(), [reason, setReason] = useState("");
   const [correctTeam, setCorrectTeam] = useState<Team>("a"), [correctLevel, setCorrectLevel] = useState(0);
@@ -161,6 +162,7 @@ export function GuandanApp({ api, act, onBack }: { api: CloudStore; act: Act; on
     {room && <><div className="page-heading"><div><div className="eyebrow">四人掼蛋 · {room.status === "active" ? "进行中" : room.status === "paused" ? "已暂停" : "已结束"}</div>
       <h1>{room.name}</h1><p>规则 v{ruleVersion} · {room.rules.preset === "custom" ? "自定义" : "基础预设"}</p></div>
       {room.status === "active" && !room.result.finished && <button className="primary" onClick={() => { setEditing(undefined); setModal("hand"); }}>＋ 记录一副牌</button>}</div>
+      <div className="gouji-toolbar"><button onClick={() => setModal("ranking")}>本场排行榜</button></div>
       <div className="metric-grid"><Metric label="甲队等级" value={LEVELS[room.result.levels[0]]} note={`${room.lineup.slice(0,2).map(names).join("、")} · 累计升 ${room.result.totalUpgrades[0]} 级`} />
         <Metric label="乙队等级" value={LEVELS[room.result.levels[1]]} note={`${room.lineup.slice(2).map(names).join("、")} · 累计升 ${room.result.totalUpgrades[1]} 级`} />
         <Metric label="比赛结果" value={room.result.finished ? room.result.winner === "draw" ? "平局" : `${teamName(room.result.winner!)}获胜` : "进行中"}
@@ -211,6 +213,14 @@ export function GuandanApp({ api, act, onBack }: { api: CloudStore; act: Act; on
     </form></Modal>}
     {modal === "createRules" && <Modal title="新房间规则" onClose={() => setModal(null)} wide>
       <RulesForm initial={createRules} onSave={rule => { setCreateRules(rule); setInitialLevels([rule.startLevel, rule.startLevel]); setModal(null); }} onCancel={() => setModal(null)} />
+    </Modal>}
+    {room && modal === "ranking" && <Modal title="本场排行榜" onClose={() => setModal(null)} wide>
+      <MatchLeaderboard name={names} noPoints={!room.rules.match.pointsEnabled}
+        rows={guandanStatistics([room]).map(row => ({ playerId: row.playerId,
+          points: room.rules.match.pointsEnabled ? row.matchPoints : null,
+          played: row.matches, wins: row.wins, draws: row.draws, losses: row.losses,
+          note: `累计升级 ${row.upgrades} 级 · 过 A ${row.passAs} 次`,
+        }))} />
     </Modal>}
     {room && modal === "rules" && <Modal title="调整后续规则" onClose={() => setModal(null)} wide><RulesForm key={`${room.id}:${room.rules.version}`} initial={room.rules}
       versions={room.ruleVersions}

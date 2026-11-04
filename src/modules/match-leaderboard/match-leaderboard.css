@@ -1,0 +1,13 @@
+.match-leaderboard, .match-rank-list, .match-rank-card, .match-rank-person { min-width: 0; }
+.match-leaderboard .section-title { gap: 12px; flex-wrap: wrap; }
+.match-rank-list { display: grid; gap: 10px; }
+.match-rank-card { display: grid; grid-template-columns: auto minmax(0, 1fr) auto auto; align-items: center;
+  gap: clamp(8px, 2vw, 20px); padding: 12px 14px; border: 1px solid var(--line, #e5e7eb); border-radius: 14px; }
+.match-rank-person { display: grid; gap: 3px; overflow-wrap: anywhere; }
+.match-rank-person strong { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.match-rank-person small, .match-rank-values small { color: var(--muted, #64748b); }
+.match-rank-values { display: grid; justify-items: end; white-space: nowrap; }
+.match-rank-values .negative { color: #bb4a4a; }
+.match-rank-top { color: #a97725; }
+@media (max-width: 390px) { .match-rank-card { grid-template-columns: auto minmax(0, 1fr) auto;
+  gap: 8px; } .match-rank-card .match-rank-values:last-child { grid-column: 2 / -1; justify-items: start; } }
